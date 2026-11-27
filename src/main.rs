@@ -12,6 +12,7 @@
 compile_error!("BraveRust targets Windows (WebView2) only.");
 
 mod hooks;
+mod import;
 mod shields;
 mod store;
 
@@ -171,6 +172,7 @@ struct App {
     push_downloads: bool,
     last_save: Instant,
     last_session: Option<WindowSession>,
+    pending_import_toast: Option<String>,
 }
 
 // ---------------------------------------------------------------- helpers
@@ -849,6 +851,32 @@ impl App {
             "ready" => {
                 self.wins[wi].ready = true;
                 self.wins[wi].dirty = true;
+                if let Some(msg) = self.pending_import_toast.take() {
+                    self.sync_chrome(wi);
+                    self.eval_chrome(wi, &format!("window.ui&&ui.toast({})", js(&msg)));
+                }
+            }
+            "importbrave" => {
+                if !import::brave_installed() {
+                    let m = if self.shared.settings.borrow().language == "en" { "Brave was not found." } else { "لم يُعثر على متصفح Brave." };
+                    self.eval_chrome(wi, &format!("window.ui&&ui.toast({})", js(&m)));
+                } else if import::brave_running() {
+                    let m = if self.shared.settings.borrow().language == "en" {
+                        "Close Brave completely first, then try again."
+                    } else {
+                        "أغلق متصفح Brave تمامًا أولًا ثم أعد المحاولة."
+                    };
+                    self.eval_chrome(wi, &format!("window.ui&&ui.toast({})", js(&m)));
+                } else {
+                    import::request();
+                    // relaunch after this process exits and releases the profile lock
+                    if let Ok(exe) = std::env::current_exe() {
+                        let _ = std::process::Command::new("cmd")
+                            .args(["/C", &format!("ping -n 3 127.0.0.1 >nul & start \"\" \"{}\"", exe.display())])
+                            .spawn();
+                    }
+                    return false;
+                }
             }
             "region" => {
                 let top = a["top"].as_f64().unwrap_or(DEFAULT_TOP).clamp(30.0, 400.0);
@@ -1680,6 +1708,35 @@ fn main() {
         lang: settings.language.clone(),
         engine_name: settings.engine_name().to_string(),
     }));
+    // Run a requested "Import from Brave" before anything opens the profile, and
+    // before the stores below load, so imported bookmarks/history are picked up.
+    let pending_import_toast = if import::pending() {
+        let r = import::run();
+        let ar = r.error.as_deref().map(|e| match e {
+            "brave-open" => "تعذّر الاستيراد: Brave ما زال مفتوحًا.".to_string(),
+            "no-brave" => "لم يُعثر على متصفح Brave.".to_string(),
+            _ => "تعذّر الاستيراد.".to_string(),
+        });
+        let en = r.error.as_deref().map(|e| match e {
+            "brave-open" => "Import failed: Brave is still open.".to_string(),
+            "no-brave" => "Brave was not found.".to_string(),
+            _ => "Import failed.".to_string(),
+        });
+        let (ar, en) = match (ar, en) {
+            (Some(a), Some(e)) => (a, e),
+            _ => {
+                let _ = r.site_data;
+                (
+                    format!("تم الاستيراد من Brave: {} إشارة مرجعية. قد تحتاج لتسجيل الدخول مرة في بعض المواقع.", r.bookmarks),
+                    format!("Imported from Brave: {} bookmarks. Some sites may need signing in once.", r.bookmarks),
+                )
+            }
+        };
+        Some(if settings.language == "en" { en } else { ar })
+    } else {
+        None
+    };
+
     let downloads = Downloads::load();
     let shared = Rc::new(Shared {
         engine: RefCell::new(None),
@@ -1716,6 +1773,7 @@ fn main() {
         push_downloads: false,
         last_save: Instant::now(),
         last_session: None,
+        pending_import_toast,
     };
 
     spawn_engine_loader(proxy.clone(), false);

@@ -351,7 +351,7 @@ const S = {
     bookmarks: 'الإشارات المرجعية', bookmarkManager: 'مدير الإشارات المرجعية', showBar: 'إظهار شريط الإشارات',
     downloads: 'التنزيلات', zoom: 'التكبير/التصغير', print: 'طباعة...', find: 'البحث في الصفحة...',
     devtools: 'أدوات المطوّرين', reopen: 'إعادة فتح التبويب المغلق', clearData: 'محو بيانات التصفح...',
-    settings: 'الإعدادات', about: 'حول BraveRust', exit: 'خروج', fullscreen: 'ملء الشاشة',
+    settings: 'الإعدادات', about: 'حول BraveRust', exit: 'خروج', fullscreen: 'ملء الشاشة', importBrave: 'استيراد من Brave',
     back: 'رجوع', forward: 'تقدّم', reload: 'إعادة التحميل', stop: 'إيقاف التحميل', home: 'الصفحة الرئيسية',
     bookmarkThis: 'إضافة إشارة مرجعية لهذا التبويب', editBookmark: 'تعديل الإشارة المرجعية',
     placeholder: 'ابحث باستخدام {e} أو اكتب عنوان URL', menu: 'تخصيص BraveRust والتحكم فيه',
@@ -378,7 +378,7 @@ const S = {
     newTab: 'New tab', newWindow: 'New window', newPrivate: 'New private window', history: 'History',
     bookmarks: 'Bookmarks', bookmarkManager: 'Bookmark manager', showBar: 'Show bookmarks bar',
     downloads: 'Downloads', zoom: 'Zoom', print: 'Print...', find: 'Find...', devtools: 'Developer tools',
-    reopen: 'Reopen closed tab', clearData: 'Clear browsing data...', settings: 'Settings', about: 'About BraveRust',
+    reopen: 'Reopen closed tab', clearData: 'Clear browsing data...', settings: 'Settings', about: 'About BraveRust', importBrave: 'Import from Brave',
     exit: 'Exit', fullscreen: 'Full screen', back: 'Back', forward: 'Forward', reload: 'Reload', stop: 'Stop loading',
     home: 'Home', bookmarkThis: 'Bookmark this tab', editBookmark: 'Edit bookmark',
     placeholder: 'Search {e} or type a URL', menu: 'Customize and control BraveRust', minimize: 'Minimize',
@@ -758,6 +758,7 @@ function renderMenu() {
     item('reopentab', I.history, t('reopen'), 'Ctrl+Shift+T', state.closedTabs ? '' : ' disabled') +
     item('cleardata', I.trash, t('clearData'), 'Ctrl+Shift+Del') +
     item('updatelists', I.reload.replace('width="18" height="18"', 'width="16" height="16"'), t('updateLists'), '', state.engine.loading ? ' disabled' : '') +
+    item('importbrave', I.download.replace('width="18" height="18"', 'width="16" height="16"'), t('importBrave'), '') +
     item('settings', I.gear, t('settings'), '') +
     item('about', I.info, t('about'), '') +
     '<div class="msep"></div>' +

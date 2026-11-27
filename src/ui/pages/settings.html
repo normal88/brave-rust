@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="{{LANG}}" dir="{{DIR}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings</title>
+<link rel="stylesheet" href="http://brs.ui/common.css">
+<script>window.__BRS_BOOT__ = {{BOOT}};</script>
+<script src="http://brs.ui/api.js"></script>
+<style>
+  [hidden], .off { display: none !important; }
+  html { scroll-behavior: auto; }
+  body { overflow-y: scroll; }
+
+  /* ---------- side nav ---------- */
+  .sidenav { display: flex; flex-direction: column; }
+  .sidenav .brand { padding: 10px 14px 22px; }
+  .sidenav .brand .logo { width: 28px; height: 28px; flex: none; }
+  .sidenav nav { display: flex; flex-direction: column; gap: 2px; }
+  .sidenav a.nav { color: var(--text); transition: background .12s, color .12s; }
+  .sidenav a.nav svg { width: 20px; height: 20px; color: var(--text-2); }
+  .sidenav a.nav.active svg { color: var(--primary); }
+  .sidenav a.nav:focus-visible { outline: none; box-shadow: var(--focus); }
+  .sidenav .ver { margin-top: auto; padding: 12px 14px; color: var(--text-3); font-size: 12px; }
+
+  /* ---------- sticky search header ---------- */
+  .main { padding-top: 0; }
+  .head {
+    position: sticky; top: 0; z-index: 10; background: var(--bg);
+    padding: 20px 0 12px; display: flex; justify-content: center;
+  }
+  .head .search {
+    width: 100%; height: 44px; padding: 0 8px 0 16px; padding-inline: 16px 8px;
+    background: var(--surface); border: 1px solid var(--divider);
+    transition: border-color .12s, box-shadow .12s;
+  }
+  .head .search:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .head .search > svg { color: var(--text-2); flex: none; }
+  .head .search .icon-btn { width: 28px; height: 28px; border-radius: 50%; }
+  .head .search .icon-btn:focus-visible { outline: none; box-shadow: var(--focus); }
+
+  /* ---------- sections ---------- */
+  .sec { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 84px; }
+  .sec .section-title { margin: 28px 4px 0; display: flex; align-items: center; gap: 8px; }
+  .sec:first-of-type .section-title { margin-top: 8px; }
+  .sub-title { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 10px 4px -2px; }
+  .tail-space { height: 55vh; }
+  input[type=search]::-webkit-search-cancel-button { display: none; }
+
+  /* rows: divider between visible rows only (search hides rows) */
+  .card .row { border-top: 0; }
+  .card .row:not([hidden]):not(.off) ~ .row { border-top: 1px solid var(--divider); }
+  .row > .ctl { flex: none; display: flex; align-items: center; gap: 8px; }
+  .row.col { flex-direction: column; align-items: stretch; gap: 12px; }
+  .row.col .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .row.clickable:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--primary); }
+  .row.clickable .chev { color: var(--text-3); flex: none; }
+  [dir="rtl"] .chev, [dir="rtl"] .flip { transform: scaleX(-1); }
+  .row.sub { padding-inline-start: 54px; padding-top: 0; min-height: 0; padding-bottom: 16px; border-top: 0 !important; }
+  .row.sub .field { width: 100%; max-width: 420px; }
+  .row .label .desc.note { color: var(--text-3); }
+  .row.state { color: var(--text-2); justify-content: center; min-height: 64px; }
+  .row.state.err { color: var(--text-2); }
+  .row.state .btn { height: 30px; padding: 0 12px; }
+
+  /* card heading row */
+  .row.headrow { min-height: 64px; }
+  .row.headrow .title { font-size: 14.5px; font-weight: 600; }
+  .row.headrow .icon-box {
+    width: 36px; height: 36px; border-radius: 10px; flex: none; display: grid; place-items: center;
+    background: var(--primary-soft); color: var(--primary);
+  }
+
+  /* ---------- controls ---------- */
+  select.field {
+    appearance: none; -webkit-appearance: none; cursor: pointer; min-width: 190px; max-width: 280px;
+    padding-inline: 12px 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none' stroke='%238b909c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center;
+    transition: border-color .12s, background-color .12s;
+  }
+  [dir="rtl"] select.field { background-position: left 10px center; }
+  select.field:hover { background-color: var(--surface-hover); }
+  input.field { transition: border-color .12s; }
+  input.field.wide { width: 340px; max-width: 100%; }
+  textarea.field { width: 100%; min-height: 132px; line-height: 1.5; tab-size: 2; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.primary:disabled:hover { background: var(--primary); }
+  .btn:not(.primary):disabled:hover { background: var(--surface); }
+  .btn.sm { height: 32px; padding: 0 14px; }
+
+  .radio, .chk {
+    appearance: none; -webkit-appearance: none; margin: 0; flex: none; width: 18px; height: 18px;
+    border: 2px solid var(--text-3); display: inline-grid; place-items: center; cursor: pointer;
+    background: transparent; transition: border-color .12s, background .12s;
+  }
+  .radio { border-radius: 50%; }
+  .radio:checked { border-color: var(--primary); }
+  .radio:checked::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+  .chk { border-radius: 4px; }
+  .chk:checked { background: var(--primary); border-color: var(--primary); }
+  .chk:checked::after {
+    content: ""; width: 4px; height: 9px; border: solid var(--on-primary); border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+  .radio:focus-visible, .chk:focus-visible { outline: none; box-shadow: var(--focus); }
+  .radio-row { gap: 14px; }
+
+  /* ---------- lists / sites ---------- */
+  .favicon.globe { display: inline-grid; place-items: center; color: var(--text-3); }
+  .favicon.globe svg { width: 16px; height: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip {
+    font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2);
+  }
+  .chip.warn { background: rgba(251, 84, 43, .12); color: var(--brave); }
+  .host { font-weight: 500; direction: ltr; unicode-bidi: isolate; }
+  .count-pill {
+    font-size: 12px; color: var(--text-2); background: var(--surface-2); padding: 3px 10px; border-radius: 999px;
+    white-space: nowrap;
+  }
+  .spin {
+    width: 14px; height: 14px; border: 2px solid currentColor; border-inline-end-color: transparent;
+    border-radius: 50%; animation: spin .8s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- about ---------- */
+  .about-top { display: flex; align-items: center; gap: 16px; padding: 24px 20px; border-bottom: 1px solid var(--divider); }
+  .about-top .logo { width: 56px; height: 56px; flex: none; }
+  .about-top .name { font-size: 20px; font-weight: 600; }
+  .about-top .v { color: var(--text-2); margin-top: 2px; }
+  .kv .val { color: var(--text-2); direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+  .about-line { padding: 16px 20px 20px; color: var(--text-2); border-top: 1px solid var(--divider); }
+
+  .no-results { text-align: center; color: var(--text-2); padding: 56px 20px; }
+  .no-results svg { width: 40px; height: 40px; color: var(--text-3); display: block; margin: 0 auto 12px; }
+
+  /* ---------- dialog ---------- */
+  .dialog { padding: 24px 24px 20px; }
+  .dialog .dlg-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .dialog .dlg-row label { flex: 1; font-weight: 500; }
+  .dialog .checks { display: flex; flex-direction: column; margin-top: 8px; }
+  .dialog .check {
+    display: flex; align-items: flex-start; gap: 14px; padding: 12px 8px; border-radius: var(--radius-m); cursor: pointer;
+  }
+  .dialog .check:hover { background: var(--surface-hover); }
+  .dialog .check .chk { margin-top: 1px; }
+  .dialog .check .t { font-weight: 500; }
+  .dialog .check .d { color: var(--text-2); font-size: 12.5px; margin-top: 2px; }
+  .dialog .msg { color: var(--danger); font-size: 12.5px; min-height: 18px; margin-top: 8px; }
+  .dialog .actions { margin-top: 12px; }
+  .backdrop.open .dialog { animation: pop .16s ease-out; }
+  @keyframes pop { from { transform: scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  @media (max-width: 640px) {
+    .row { flex-wrap: wrap; }
+    .row > .ctl { width: 100%; justify-content: flex-end; }
+    select.field { min-width: 0; width: 100%; max-width: none; }
+    .row.sub { padding-inline-start: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <aside class="sidenav" id="sidenav"></aside>
+  <main class="main">
+    <div class="main-inner">
+      <div class="head" id="head"></div>
+      <div id="content"></div>
+      <div class="no-results" id="noResults" hidden></div>
+      <div class="tail-space"></div>
+    </div>
+  </main>
+</div>
+<div class="backdrop" id="clearBackdrop"></div>
+
+<script>
+(() => {
+  'use strict';
+  const L = brs.lang === 'en' ? 'en' : 'ar';
+  const t = (ar, en) => brs.t({ ar, en });
+  document.title = t('الإعدادات', 'Settings');
+
+  /* ---------- tiny DOM helper ---------- */
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    if (props) for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'html') el.innerHTML = v;
+      else if (k === 'value' || k === 'checked' || k === 'disabled') el[k] = v;
+      else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
+    return el;
+  }
+  const svg = (inner, size = 20) =>
+    `<svg width="${size}" height="${size}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+  const ICON = {
+    startup: svg('<path d="M10 3v6.5"/><path d="M5.8 5.6a6.2 6.2 0 1 0 8.4 0"/>'),
+    appearance: svg('<path d="M10 3a7 7 0 1 0 0 14c.9 0 1.5-.6 1.5-1.4 0-.9-.7-1.3-.7-2.1 0-.8.6-1.3 1.4-1.3h1.6A3.2 3.2 0 0 0 17 9C17 5.7 13.9 3 10 3Z"/><circle cx="6.6" cy="9.4" r=".6" fill="currentColor"/><circle cx="8.6" cy="6.4" r=".6" fill="currentColor"/><circle cx="12.2" cy="6.4" r=".6" fill="currentColor"/>'),
+    shields: svg('<path d="M10 2.8 4.2 4.9v4.6c0 3.5 2.4 6.3 5.8 7.7 3.4-1.4 5.8-4.2 5.8-7.7V4.9L10 2.8Z"/><path d="m7.5 10 1.8 1.8 3.3-3.6"/>'),
+    privacy: svg('<rect x="4.5" y="8.8" width="11" height="8.2" rx="2"/><path d="M7 8.8V6.5a3 3 0 0 1 6 0v2.3"/><path d="M10 12.2v1.6"/>'),
+    search: svg('<circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/>'),
+    downloads: svg('<path d="M10 3.5v9.5"/><path d="m6 9.5 4 4 4-4"/><path d="M4 16.5h12"/>'),
+    about: svg('<circle cx="10" cy="10" r="7"/><path d="M10 9.2v4.6"/><path d="M10 6.4v.1"/>'),
+    close: svg('<path d="m6 6 8 8M14 6l-8 8"/>', 18),
+    chev: svg('<path d="m8 5 5 5-5 5"/>'),
+    trash: svg('<path d="M4.5 6h11"/><path d="M8 6V4.5h4V6"/><path d="M6 6l.7 9.2c.1.8.7 1.3 1.5 1.3h3.6c.8 0 1.4-.5 1.5-1.3L14 6"/>'),
+    filter: svg('<path d="M3.5 5h13l-5 6v4.5l-3 1.5v-6l-5-6Z"/>'),
+    globe: svg('<circle cx="10" cy="10" r="7"/><path d="M3 10h14"/><path d="M10 3c2 2 2.8 4.4 2.8 7S12 15 10 17c-2-2-2.8-4.4-2.8-7S8 5 10 3Z"/>', 16),
+    refresh: svg('<path d="M15.5 7A6 6 0 1 0 16 11"/><path d="M16 3.5V7h-3.5"/>', 16),
+    sites: svg('<rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 7.5h14"/><path d="M5.6 5.8h.1M7.6 5.8h.1"/>'),
+    empty: svg('<circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/><path d="M7 9h4"/>'),
+  };
+  const LOGO = `<svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+    <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a3d"/><stop offset="1" stop-color="#f1421b"/></linearGradient></defs>
+    <path fill="url(#lg)" d="M7.3 1.8h9.4l1.9 2.3 1.6-.4.9 1.1-.8 2.6.6 1.6-3.2 9.6c-.4 1-.9 1.5-1.8 2.1L12 23l-3.9-2.3c-.9-.6-1.4-1.1-1.8-2.1L3.1 9l.6-1.6-.8-2.6.9-1.1 1.6.4 1.9-2.3Z"/>
+    <path fill="#fff" d="M12 6.4c.6 0 2.5.6 2.9.9.4.2.4.5.4.7l-.4 3.4-1.3 2.2-1.6 1.5-1.6-1.5-1.3-2.2-.4-3.4c0-.2 0-.5.4-.7.4-.3 2.3-.9 2.9-.9Z" opacity=".96"/>
+    <path fill="url(#lg)" d="M12 14.9 10.6 16c-.2.2-.1.5.1.6l1.3.6 1.3-.6c.2-.1.3-.4.1-.6L12 14.9Z"/>
+  </svg>`;
+
+  /* ---------- state ---------- */
+  let S = null;
+  const syncers = [];
+  const syncAll = () => syncers.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+  const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o);
+  function setPath(o, p, v) {
+    const ks = p.split('.'); let cur = o;
+    for (let i = 0; i < ks.length - 1; i++) { if (typeof cur[ks[i]] !== 'object' || !cur[ks[i]]) cur[ks[i]] = {}; cur = cur[ks[i]]; }
+    cur[ks[ks.length - 1]] = v;
+  }
+  async function setPref(path, value) {
+    const prev = getPath(S, path);
+    setPath(S, path, value);
+    try {
+      const r = await brs.call('settings.set', { path, value });
+      if (r && typeof r === 'object' && !Array.isArray(r)) S = r;
+      syncAll();
+      return true;
+    } catch (e) {
+      console.error(e);
+      setPath(S, path, prev);
+      syncAll();
+      brs.toast(t('تعذّر حفظ الإعداد', "Couldn't save this setting"));
+      return false;
+    }
+  }
+  const fmtNum = n => (Number(n) || 0).toLocaleString(L);
+  function relTime(ms) {
+    if (!ms) return t('لم يُحدَّث بعد', 'Never updated');
+    const s = Math.round((ms - Date.now()) / 1000), a = Math.abs(s);
+    if (a < 45) return t('الآن', 'just now');
+    const rtf = new Intl.RelativeTimeFormat(L, { numeric: 'auto' });
+    const [v, u] = a < 3600 ? [s / 60, 'minute'] : a < 86400 ? [s / 3600, 'hour'] :
+      a < 86400 * 30 ? [s / 86400, 'day'] : a < 86400 * 365 ? [s / 2592000, 'month'] : [s / 31536000, 'year'];
+    return rtf.format(Math.round(v), u);
+  }
+
+  /* ---------- row / control builders ---------- */
+  let uid = 0;
+  function row(title, desc, ctl, cls) {
+    const id = 'lbl' + (++uid);
+    const r = h('div', { class: 'row' + (cls ? ' ' + cls : '') },
+      h('div', { class: 'label' },
+        h('div', { class: 'title', id }, title),
+        desc ? h('div', { class: 'desc' }, desc) : null),
+      ctl ? h('div', { class: 'ctl' }, typeof ctl === 'function' ? ctl(id) : ctl) : null);
+    // Toggle rows: clicking the text flips the switch too (like Brave).
+    const sw = r.querySelector('.toggle input');
+    if (sw) {
+      r.classList.add('clickable');
+      r.querySelector('.label').addEventListener('click', () => sw.click());
+    }
+    return r;
+  }
+  function toggle(path, map) {
+    return id => {
+      const input = h('input', { type: 'checkbox', role: 'switch', 'aria-labelledby': id });
+      const sync = () => { const v = getPath(S, path); input.checked = map ? v === map.on : !!v; };
+      syncers.push(sync); sync();
+      input.addEventListener('change', () => setPref(path, map ? (input.checked ? map.on : map.off) : input.checked));
+      return h('label', { class: 'toggle' }, input, h('span', { class: 'track' }));
+    };
+  }
+  function select(path, opts, after) {
+    return id => {
+      const el = h('select', { class: 'field', 'aria-labelledby': id },
+        opts.map(([v, label]) => h('option', { value: v }, label)));
+      const sync = () => { const v = getPath(S, path); el.value = v == null ? '' : String(v); if (el.selectedIndex < 0) el.selectedIndex = 0; };
+      syncers.push(sync); sync();
+      el.addEventListener('change', async () => { const ok = await setPref(path, el.value); if (ok && after) after(el.value); });
+      return el;
+    };
+  }
+  function textField(path, attrs) {
+    return id => {
+      const el = h('input', Object.assign({ class: 'field wide', type: 'text', dir: 'auto', spellcheck: 'false', 'aria-labelledby': id }, attrs));
+      const sync = () => { if (document.activeElement !== el) el.value = getPath(S, path) || ''; };
+      syncers.push(sync); sync();
+      const commit = () => { const v = el.value.trim(); if (v !== (getPath(S, path) || '')) setPref(path, v); };
+      el.addEventListener('change', commit);
+      el.addEventListener('keydown', e => { if (e.key === 'Enter') { commit(); el.blur(); } });
+      return el;
+    };
+  }
+  const stateRow = (text, retry) => h('div', { class: 'row state' + (retry ? ' err' : '') },
+    retry ? null : h('span', { class: 'spin', 'aria-hidden': 'true' }),
+    h('span', null, text),
+    retry ? h('button', { class: 'btn sm', type: 'button', onclick: retry }, t('إعادة المحاولة', 'Try again')) : null);
+  const card = (...kids) => h('div', { class: 'card' }, ...kids);
+  function headRow(icon, title, desc, ctl) {
+    const r = row(title, desc, ctl, 'headrow');
+    r.prepend(h('span', { class: 'icon-box', html: icon }));
+    return r;
+  }
+  function favicon(host, src) {
+    const globe = () => h('span', { class: 'favicon globe', html: ICON.globe });
+    const url = src || (host && !/^brs\./.test(host) ? `https://${host}/favicon.ico` : '');
+    if (!url) return globe();
+    const img = h('img', { class: 'favicon', src: url, alt: '', loading: 'lazy' });
+    img.addEventListener('error', () => img.replaceWith(globe()), { once: true });
+    return img;
+  }
+
+  /* ---------- sections ---------- */
+  const SECTIONS = [
+    { id: 'startup', icon: ICON.startup, title: t('عند بدء التشغيل', 'Get started'), build: buildStartup },
+    { id: 'appearance', icon: ICON.appearance, title: t('المظهر', 'Appearance'), build: buildAppearance },
+    { id: 'shields', icon: ICON.shields, title: t('الدروع', 'Shields'), build: buildShields },
+    { id: 'privacy', icon: ICON.privacy, title: t('الخصوصية والأمان', 'Privacy and security'), build: buildPrivacy },
+    { id: 'search', icon: ICON.search, title: t('محرك البحث', 'Search engine'), build: buildSearch },
+    { id: 'downloads', icon: ICON.downloads, title: t('التنزيلات', 'Downloads'), build: buildDownloads },
+    { id: 'about', icon: ICON.about, title: t('حول BraveRust', 'About BraveRust'), build: buildAbout },
+  ];
+
+  function buildStartup() {
+    const opts = [
+      ['ntp', t('فتح صفحة علامة التبويب الجديدة', 'Open the New Tab page')],
+      ['continue', t('المتابعة من حيث توقفت', 'Continue where you left off')],
+      ['home', t('فتح صفحة معيّنة', 'Open a specific page')],
+    ];
+    const radios = [];
+    const rows = opts.map(([v, label]) => {
+      const inp = h('input', { type: 'radio', name: 'startup', value: v, class: 'radio' });
+      radios.push(inp);
+      inp.addEventListener('change', () => { if (inp.checked) setPref('startup', v); });
+      return h('label', { class: 'row clickable radio-row' }, inp, h('span', { class: 'label' }, h('span', { class: 'title' }, label)));
+    });
+    const home = h('input', {
+      class: 'field', type: 'url', dir: 'auto', spellcheck: 'false',
+      placeholder: t('أدخل عنوان URL', 'Enter URL'), 'aria-label': t('عنوان الصفحة', 'Page address'),
+    });
+    const homeRow = h('div', { class: 'row sub' }, home);
+    const commitHome = () => { const v = home.value.trim(); if (v !== (S.homepage || '')) setPref('homepage', v); };
+    home.addEventListener('change', commitHome);
+    home.addEventListener('keydown', e => { if (e.key === 'Enter') { commitHome(); home.blur(); } });
+    const syncStartup = () => {
+      for (const r of radios) r.checked = r.value === S.startup;
+      homeRow.classList.toggle('off', S.startup !== 'home');
+      if (document.activeElement !== home) home.value = S.homepage || '';
+    };
+    syncers.push(syncStartup); syncStartup();
+    const group = card(...rows, homeRow);
+    group.setAttribute('role', 'radiogroup');
+    group.setAttribute('aria-label', t('عند بدء التشغيل', 'On startup'));
+    return [
+      h('div', { class: 'sub-title' }, t('عند فتح المتصفح', 'On startup')),
+      group,
+      card(row(t('إغلاق النافذة عند إغلاق آخر علامة تبويب', 'Close window when closing last tab'),
+        t('عند إيقاف هذا الخيار تُفتح صفحة علامة تبويب جديدة بدلًا من إغلاق النافذة', 'When off, a new tab page opens instead of closing the window'),
+        toggle('closeWindowWithLastTab'))),
+    ];
+  }
+
+  function buildAppearance() {
+    return [card(
+      row(t('السمة', 'Theme'), t('اختر مظهرًا فاتحًا أو داكنًا، أو اتبع إعدادات Windows', 'Choose light or dark, or follow your Windows setting'),
+        select('theme', [['system', t('حسب النظام', 'System')], ['light', t('فاتح', 'Light')], ['dark', t('داكن', 'Dark')]])),
+      row(t('اللغة', 'Language'), t('لغة واجهة BraveRust. تُعاد تحميل الصفحة بعد التغيير', 'Language of the BraveRust interface. The page reloads after a change'),
+        select('language', [['ar', 'العربية'], ['en', 'English']], v => { if (v !== L) setTimeout(() => location.reload(), 150); })),
+      row(t('إظهار زر الصفحة الرئيسية', 'Show home button'), null, toggle('showHomeButton')),
+      row(t('إظهار شريط الإشارات', 'Show bookmarks bar'), null,
+        select('bookmarksBar', [['always', t('دائمًا', 'Always')], ['ntp', t('في صفحة علامة التبويب الجديدة فقط', 'Only on the new tab page')], ['never', t('أبدًا', 'Never')]])),
+      row(t('استخدام شريط عناوين عريض', 'Use wide address bar'), t('توسيع شريط العناوين ليملأ المساحة المتاحة', 'Stretch the address bar to fill the available space'),
+        toggle('wideAddressBar')),
+      row(t('إظهار بطاقات المعاينة لعلامات التبويب', 'Show tab hover cards'), t('عرض عنوان الصفحة ورابطها عند تمرير المؤشر فوق علامة تبويب', 'Show the page title and address when you hover over a tab'),
+        toggle('tabHoverCards')),
+    )];
+  }
+
+  /* -- shields -- */
+  let listsCard, filtersArea, filtersSave, sitesCard, updateBtn, updating = false, updTimer = 0, filtersDirty = false;
+  function buildShields() {
+    const defaults = card(
+      headRow(ICON.shields, t('إعداداتك الافتراضية للدروع', 'Your default settings for Shields'),
+        t('تنطبق هذه الإعدادات على كل المواقع ما لم تغيّرها لموقع معيّن من رمز الدروع في شريط العناوين', 'These defaults apply to every site unless you change them for a site from the Shields icon in the address bar')),
+      row(t('حظر أدوات التتبّع والإعلانات', 'Trackers & ads blocking'), t('الوضع الصارم يحظر المزيد من الإعلانات وقد يؤثر في بعض المواقع', 'Aggressive blocks more ads and may affect some sites'),
+        select('shields.ads', [['aggressive', t('صارم', 'Aggressive')], ['standard', t('قياسي', 'Standard')], ['allow', t('معطّل', 'Disabled')]])),
+      row(t('ترقية الاتصالات إلى HTTPS', 'Upgrade connections to HTTPS'), t('الوضع الصارم يطلب إذنك قبل فتح أي موقع غير آمن', 'Strict asks before loading any site over plain HTTP'),
+        select('shields.https', [['strict', t('صارم', 'Strict')], ['standard', t('قياسي', 'Standard')], ['disabled', t('معطّل', 'Disabled')]])),
+      row(t('حظر تتبّع البصمة', 'Block fingerprinting'), t('يصعّب على المواقع التعرّف عليك من خصائص متصفحك وجهازك', 'Makes it harder for sites to recognize you from your browser and device characteristics'),
+        toggle('shields.fingerprinting', { on: 'standard', off: 'off' })),
+      row(t('حظر البرامج النصية', 'Block scripts'), t('قد يؤدي إلى تعطّل بعض المواقع', 'May break some sites'), toggle('shields.scripts')),
+      row(t('حظر ملفات تعريف الارتباط', 'Block cookies'), t('يُطبَّق هذا التغيير بعد إعادة تشغيل المتصفح', 'Applies after you restart the browser'),
+        select('shields.cookies', [['cross-site', t('حظر ملفات تعريف الارتباط عبر المواقع', 'Block cross-site cookies')], ['allow', t('السماح بكل ملفات تعريف الارتباط', 'Allow all cookies')]])),
+      row(t('إظهار عدد العناصر المحظورة على رمز الدروع', 'Show the number of blocked items on the Shields icon'), null, toggle('shields.showCount')),
+      row(t('إرسال إشارة التحكم العالمي في الخصوصية (GPC)', 'Send Global Privacy Control'), t('يُعلم المواقع بأنك لا تريد بيع بياناتك أو مشاركتها', "Tells sites you don't want your data sold or shared"),
+        toggle('shields.gpc')),
+    );
+
+    updateBtn = h('button', { class: 'btn sm', type: 'button', onclick: updateLists }, h('span', { html: ICON.refresh }), t('التحديث الآن', 'Update now'));
+    listsCard = card();
+    renderListsLoading();
+
+    filtersArea = h('textarea', {
+      class: 'field', dir: 'ltr', spellcheck: 'false', rows: '6',
+      placeholder: '||ads.example.com^\n##.sponsored-banner\n@@||example.com/allowed.js',
+      'aria-label': t('فلاتر مخصصة', 'Custom filters'),
+    });
+    filtersSave = h('button', { class: 'btn primary sm', type: 'button', disabled: true, onclick: saveFilters }, t('حفظ', 'Save'));
+    filtersArea.addEventListener('input', () => { filtersDirty = true; filtersSave.disabled = false; });
+    filtersArea.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (!filtersSave.disabled) saveFilters(); } });
+    const filtersCard = card(h('div', { class: 'row col' },
+      h('div', { class: 'label' },
+        h('div', { class: 'title' }, t('فلاتر مخصصة', 'Custom filters')),
+        h('div', { class: 'desc' }, t('أضِف قواعدك الخاصة بصيغة Adblock، قاعدة واحدة في كل سطر', 'Add your own rules in Adblock syntax, one rule per line'))),
+      filtersArea,
+      h('div', { class: 'actions' }, filtersSave)));
+
+    sitesCard = card();
+    renderSitesLoading();
+
+    return [
+      defaults,
+      h('div', { class: 'sub-title' }, t('تصفية المحتوى', 'Content filtering')),
+      listsCard, filtersCard,
+      h('div', { class: 'sub-title' }, t('استثناءات المواقع', 'Site exceptions')),
+      sitesCard,
+    ];
+  }
+  function listsHead(extra) {
+    return headRow(ICON.filter, t('قوائم الفلاتر', 'Filter lists'),
+      extra || t('القوائم التي يستخدمها محرك adblock-rust لحظر الإعلانات وأدوات التتبّع', 'Lists used by the adblock-rust engine to block ads and trackers'),
+      updateBtn);
+  }
+  function renderListsLoading() { listsCard.replaceChildren(listsHead(), stateRow(t('جارٍ التحميل…', 'Loading…'))); }
+  async function loadLists() {
+    try { renderLists(await brs.call('shields.lists')); }
+    catch (e) {
+      console.error(e);
+      listsCard.replaceChildren(listsHead(), stateRow(t('تعذّر تحميل قوائم الفلاتر', "Couldn't load filter lists"), () => { renderListsLoading(); loadLists(); }));
+    }
+  }
+  function renderLists(d) {
+    d = d || {};
+    const lists = Array.isArray(d.lists) ? d.lists : [];
+    const total = d.engineRules != null ? t(`${fmtNum(d.engineRules)} قاعدة نشطة في المحرك`, `${fmtNum(d.engineRules)} active rules in the engine`) : null;
+    const rows = lists.map(l => {
+      const when = l.updated
+        ? t(`آخر تحديث: ${relTime(l.updated)}`, `Updated ${relTime(l.updated)}`)
+        : t('لم يُحدَّث بعد', 'Never updated');
+      const r = row(l.title || l.name || l.url, t(`${fmtNum(l.rules)} قاعدة`, `${fmtNum(l.rules)} rules`) + ' · ' + when);
+      if (l.url) r.querySelector('.title').title = l.url;
+      return r;
+    });
+    if (!rows.length) rows.push(h('div', { class: 'row state' }, t('لا توجد قوائم فلاتر', 'No filter lists')));
+    listsCard.replaceChildren(listsHead(total), ...rows);
+    if (!filtersDirty && typeof d.customFilters === 'string') filtersArea.value = d.customFilters;
+    applyFilter();
+  }
+  function setUpdating(on) {
+    updating = on; clearTimeout(updTimer);
+    updateBtn.disabled = on;
+    updateBtn.replaceChildren(on ? h('span', { class: 'spin', 'aria-hidden': 'true' }) : h('span', { html: ICON.refresh }),
+      on ? t('جارٍ التحديث…', 'Updating…') : t('التحديث الآن', 'Update now'));
+    if (on) updTimer = setTimeout(() => setUpdating(false), 120000);
+  }
+  async function updateLists() {
+    if (updating) return;
+    setUpdating(true);
+    try { await brs.call('shields.updateLists'); }
+    catch (e) { console.error(e); setUpdating(false); brs.toast(t('تعذّر تحديث قوائم الفلاتر', "Couldn't update filter lists")); }
+  }
+  brs.on('lists', d => {
+    if (!listsCard) return;
+    const was = updating;
+    renderLists(d);
+    if (was) { setUpdating(false); brs.toast(t('تم تحديث قوائم الفلاتر', 'Filter lists updated')); }
+  });
+  async function saveFilters() {
+    filtersSave.disabled = true;
+    try {
+      await brs.call('shields.setCustomFilters', { text: filtersArea.value });
+      filtersDirty = false;
+      brs.toast(t('تم حفظ الفلاتر المخصصة', 'Custom filters saved'));
+    } catch (e) {
+      console.error(e); filtersSave.disabled = false;
+      brs.toast(t('تعذّر حفظ الفلاتر المخصصة', "Couldn't save custom filters"));
+    }
+  }
+
+  const sitesHead = () => headRow(ICON.sites, t('المواقع ذات الإعدادات المخصّصة', 'Sites with custom settings'),
+    t('المواقع التي غيّرت إعدادات الدروع لها. إعادة الضبط تعيدها إلى إعداداتك الافتراضية', 'Sites where you changed Shields. Resetting returns them to your defaults'));
+  function renderSitesLoading() { sitesCard.replaceChildren(sitesHead(), stateRow(t('جارٍ التحميل…', 'Loading…'))); }
+  const VAL = {
+    aggressive: t('صارم', 'Aggressive'), standard: t('قياسي', 'Standard'), allow: t('مسموح', 'Allowed'),
+    strict: t('صارم', 'Strict'), disabled: t('معطّل', 'Disabled'), off: t('متوقف', 'Off'),
+  };
+  function siteChips(s) {
+    if (s.shields === false) return [h('span', { class: 'chip warn' }, t('الدروع متوقفة', 'Shields down'))];
+    const out = [];
+    const v = x => VAL[x] || String(x);
+    if (s.ads != null) out.push(t('الإعلانات: ', 'Ads: ') + v(s.ads));
+    if (s.https != null) out.push('HTTPS: ' + v(s.https));
+    if (s.fingerprinting != null) out.push(t('البصمة: ', 'Fingerprinting: ') + v(s.fingerprinting));
+    if (s.scripts != null) out.push(s.scripts ? t('البرامج النصية محظورة', 'Scripts blocked') : t('البرامج النصية مسموحة', 'Scripts allowed'));
+    if (!out.length) out.push(t('إعدادات مخصّصة', 'Custom settings'));
+    return out.map(x => h('span', { class: 'chip' }, x));
+  }
+  async function loadSites() {
+    try {
+      const d = await brs.call('sites.list');
+      const items = (d && Array.isArray(d.items)) ? d.items : [];
+      const rows = items.map(s => {
+        const btn = h('button', { class: 'btn sm', type: 'button' }, t('إعادة الضبط', 'Reset'));
+        const r = h('div', { class: 'row' },
+          favicon(s.host),
+          h('div', { class: 'label' }, h('div', { class: 'title host' }, s.host), h('div', { class: 'chips' }, siteChips(s))),
+          h('div', { class: 'ctl' }, btn));
+        btn.setAttribute('aria-label', t('إعادة ضبط ', 'Reset ') + s.host);
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          try {
+            await brs.call('sites.reset', { host: s.host });
+            r.remove();
+            if (!sitesCard.querySelector('.row:not(.headrow)')) sitesCard.append(emptySites());
+            brs.toast(t(`تمت إعادة ضبط ${s.host}`, `${s.host} was reset`));
+          } catch (e) { console.error(e); btn.disabled = false; brs.toast(t('تعذّرت إعادة الضبط', "Couldn't reset")); }
+        });
+        return r;
+      });
+      sitesCard.replaceChildren(sitesHead(), ...(rows.length ? rows : [emptySites()]));
+    } catch (e) {
+      console.error(e);
+      sitesCard.replaceChildren(sitesHead(), stateRow(t('تعذّر تحميل استثناءات المواقع', "Couldn't load site exceptions"), () => { renderSitesLoading(); loadSites(); }));
+    }
+    applyFilter();
+  }
+  const emptySites = () => h('div', { class: 'row state' }, t('لا توجد استثناءات للمواقع بعد', 'No site exceptions yet'));
+
+  function buildPrivacy() {
+    const clear = row(t('محو بيانات التصفح', 'Clear browsing data'),
+      t('محو السجل وملفات تعريف الارتباط وذاكرة التخزين المؤقت وغير ذلك', 'Clear history, cookies, cache, and more'),
+      h('span', { class: 'chev', html: ICON.chev }), 'clickable');
+    clear.tabIndex = 0; clear.setAttribute('role', 'button');
+    clear.addEventListener('click', () => openClearDialog(clear));
+    clear.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openClearDialog(clear); } });
+    const shieldsLink = row(t('الدروع', 'Shields'),
+      t('حظر الإعلانات وأدوات التتبّع وتتبّع البصمة وترقية الاتصالات', 'Block ads, trackers and fingerprinting, and upgrade connections'),
+      h('span', { class: 'chev', html: ICON.chev }), 'clickable');
+    shieldsLink.tabIndex = 0; shieldsLink.setAttribute('role', 'link');
+    const go = () => goTo('shields', true);
+    shieldsLink.addEventListener('click', go);
+    shieldsLink.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    return [card(
+      clear,
+      row(t('إكمال عمليات البحث وعناوين URL تلقائيًا', 'Show search suggestions'),
+        t('يرسل ما تكتبه في شريط العناوين إلى محرك البحث للحصول على اقتراحات', 'Sends what you type in the address bar to your search engine to get suggestions'),
+        toggle('searchSuggestions')),
+      shieldsLink,
+    )];
+  }
+
+  function buildSearch() {
+    return [card(row(t('محرك البحث المستخدم في شريط العناوين', 'Search engine used in the address bar'),
+      t('يُستخدم عند كتابة عبارة بحث في شريط العناوين أو صفحة علامة التبويب الجديدة', 'Used when you search from the address bar or the new tab page'),
+      select('searchEngine', [['brave', 'Brave Search'], ['google', 'Google'], ['duckduckgo', 'DuckDuckGo'], ['bing', 'Bing'], ['startpage', 'Startpage'], ['qwant', 'Qwant'], ['ecosia', 'Ecosia']])))];
+  }
+
+  function buildDownloads() {
+    const loc = row(t('الموقع', 'Location'), t('تُحفظ الملفات التي تنزّلها في هذا المجلد', 'Files you download are saved to this folder'),
+      textField('downloads.dir', { placeholder: 'C:\\Users\\…\\Downloads' }));
+    loc.querySelector('.label').append(h('div', { class: 'desc note' }, t('الصق المسار الكامل لمجلد موجود، ثم اضغط Enter', 'Paste the full path of an existing folder, then press Enter')));
+    return [card(loc,
+      row(t('السؤال عن مكان حفظ كل ملف قبل تنزيله', 'Ask where to save each file before downloading'), null, toggle('downloads.ask')))];
+  }
+
+  let aboutVer, aboutRows;
+  function buildAbout() {
+    aboutVer = h('div', { class: 'v' }, brs.boot.version ? t('الإصدار ', 'Version ') + brs.boot.version : '');
+    aboutRows = h('div', null, stateRow(t('جارٍ التحميل…', 'Loading…')));
+    return [h('div', { class: 'card' },
+      h('div', { class: 'about-top' }, h('span', { html: LOGO.replace('class="logo"', 'class="logo" width="56" height="56"').replace('id="lg"', 'id="lg2"').replaceAll('url(#lg)', 'url(#lg2)') }),
+        h('div', null, h('div', { class: 'name' }, 'BraveRust'), aboutVer)),
+      aboutRows,
+      h('div', { class: 'about-line' }, t('متصفح مبني بلغة Rust، ويستخدم محرك adblock-rust من Brave لحظر الإعلانات وأدوات التتبّع.',
+        "A browser built in Rust, using Brave's adblock-rust engine to block ads and trackers.")))];
+  }
+  async function loadAbout() {
+    try {
+      const i = await brs.call('app.info') || {};
+      if (i.version) aboutVer.textContent = t('الإصدار ', 'Version ') + i.version;
+      const kv = (k, v) => row(k, null, h('span', { class: 'val' }, v || '—'), 'kv');
+      const c = card(
+        kv(t('محرك العرض', 'Rendering engine'), i.webview2 ? 'Microsoft Edge WebView2 ' + i.webview2 : 'Microsoft Edge WebView2'),
+        kv(t('محرك حظر الإعلانات', 'Ad-block engine'), 'adblock-rust ' + (i.adblock || '')),
+        kv(t('مكتبة نوافذ الويب', 'WebView library'), 'wry ' + (i.wry || '')),
+        kv(t('لغة البرمجة', 'Language'), 'Rust ' + (i.rust || '')));
+      aboutRows.replaceWith(...[...c.children]);
+    } catch (e) {
+      console.error(e);
+      aboutRows.replaceChildren(stateRow(t('تعذّر تحميل معلومات الإصدار', "Couldn't load version information"), () => { aboutRows.replaceChildren(stateRow(t('جارٍ التحميل…', 'Loading…'))); loadAbout(); }));
+    }
+    applyFilter();
+  }
+
+  /* ---------- clear browsing data dialog ---------- */
+  const backdrop = document.getElementById('clearBackdrop');
+  let lastFocus = null;
+  function openClearDialog(from) {
+    lastFocus = from || document.activeElement;
+    const range = h('select', { class: 'field', id: 'cbdRange' },
+      [['hour', t('آخر ساعة', 'Last hour')], ['day', t('آخر 24 ساعة', 'Last 24 hours')], ['week', t('آخر 7 أيام', 'Last 7 days')],
+       ['month', t('آخر 4 أسابيع', 'Last 4 weeks')], ['all', t('كل الأوقات', 'All time')]].map(([v, l]) => h('option', { value: v }, l)));
+    range.value = 'all';
+    const items = [
+      ['history', t('سجل التصفح', 'Browsing history'), t('يمحو السجل والإكمال التلقائي في شريط العناوين', 'Clears history and autocompletions in the address bar'), true],
+      ['downloads', t('سجل التنزيل', 'Download history'), t('تبقى الملفات على جهازك، وتُزال من القائمة فقط', 'Files stay on your device; only the list is cleared'), false],
+      ['cookies', t('ملفات تعريف الارتباط وبيانات المواقع الأخرى', 'Cookies and other site data'), t('يسجّل خروجك من معظم المواقع', 'Signs you out of most sites'), true],
+      ['cache', t('الصور والملفات المخزّنة مؤقتًا', 'Cached images and files'), t('يحرّر مساحة، وقد يصبح تحميل بعض المواقع أبطأ في الزيارة التالية', 'Frees up space. Some sites may load more slowly on your next visit'), true],
+    ];
+    const boxes = {};
+    const msg = h('div', { class: 'msg', role: 'alert' });
+    const go = h('button', { class: 'btn primary', type: 'button' }, t('محو البيانات', 'Clear data'));
+    const cancel = h('button', { class: 'btn', type: 'button', onclick: closeClearDialog }, t('إلغاء', 'Cancel'));
+    const refresh = () => { go.disabled = !Object.values(boxes).some(b => b.checked); };
+    const checks = items.map(([k, title, desc, on]) => {
+      const b = h('input', { type: 'checkbox', class: 'chk', checked: on });
+      boxes[k] = b; b.addEventListener('change', refresh);
+      return h('label', { class: 'check' }, b, h('div', null, h('div', { class: 't' }, title), h('div', { class: 'd' }, desc)));
+    });
+    go.addEventListener('click', async () => {
+      go.disabled = true; cancel.disabled = true; msg.textContent = '';
+      go.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), t('جارٍ المحو…', 'Clearing…'));
+      try {
+        await brs.call('data.clear', {
+          history: boxes.history.checked, downloads: boxes.downloads.checked,
+          cookies: boxes.cookies.checked, cache: boxes.cache.checked, since: range.value,
+        });
+        closeClearDialog();
+        brs.toast(t('تم محو بيانات التصفح', 'Browsing data cleared'));
+      } catch (e) {
+        console.error(e);
+        msg.textContent = t('تعذّر محو البيانات. حاول مرة أخرى.', "Couldn't clear data. Please try again.");
+        go.replaceChildren(t('محو البيانات', 'Clear data')); cancel.disabled = false; refresh();
+      }
+    });
+    const dlg = h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'cbdTitle' },
+      h('h2', { id: 'cbdTitle' }, t('محو بيانات التصفح', 'Clear browsing data')),
+      h('div', { class: 'dlg-row' }, h('label', { for: 'cbdRange' }, t('النطاق الزمني', 'Time range')), range),
+      h('div', { class: 'checks' }, checks),
+      msg,
+      h('div', { class: 'actions' }, cancel, go));
+    backdrop.replaceChildren(dlg);
+    backdrop.classList.add('open');
+    refresh();
+    range.focus();
+  }
+  function closeClearDialog() {
+    if (!backdrop.classList.contains('open')) return;
+    backdrop.classList.remove('open');
+    backdrop.replaceChildren();
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  backdrop.addEventListener('mousedown', e => { if (e.target === backdrop) closeClearDialog(); });
+  document.addEventListener('keydown', e => {
+    if (!backdrop.classList.contains('open')) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeClearDialog(); return; }
+    if (e.key === 'Tab') {
+      const f = [...backdrop.querySelectorAll('button:not(:disabled), select, input')];
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  /* ---------- layout: nav, header, sections ---------- */
+  const navLinks = {};
+  const secEls = [];
+  function buildChrome() {
+    const nav = h('nav', { 'aria-label': t('أقسام الإعدادات', 'Settings sections') },
+      SECTIONS.map(s => {
+        const a = h('a', { class: 'nav', href: '#' + s.id, html: s.icon });
+        a.append(h('span', null, s.title));
+        a.addEventListener('click', e => { e.preventDefault(); goTo(s.id, true); });
+        navLinks[s.id] = a;
+        return a;
+      }));
+    document.getElementById('sidenav').append(
+      h('div', { class: 'brand', html: LOGO }, h('span', null, t('الإعدادات', 'Settings'))),
+      nav,
+      h('div', { class: 'ver' }, 'BraveRust' + (brs.boot.version ? ' ' + brs.boot.version : '')));
+
+    const input = h('input', { type: 'search', id: 'q', placeholder: t('البحث في الإعدادات', 'Search settings'), 'aria-label': t('البحث في الإعدادات', 'Search settings'), autocomplete: 'off' });
+    const clr = h('button', { class: 'icon-btn', type: 'button', hidden: true, 'aria-label': t('محو البحث', 'Clear search'), html: ICON.close });
+    clr.addEventListener('click', () => { input.value = ''; onQuery(); input.focus(); });
+    const onQuery = () => { clr.hidden = !input.value; applyFilter(); };
+    input.addEventListener('input', onQuery);
+    input.addEventListener('keydown', e => { if (e.key === 'Escape' && input.value) { e.preventDefault(); input.value = ''; onQuery(); } });
+    const pill = h('div', { class: 'search', role: 'search', html: ICON.search });
+    pill.append(input, clr);
+    document.getElementById('head').append(pill);
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && !backdrop.classList.contains('open')) { e.preventDefault(); input.focus(); input.select(); }
+    });
+  }
+  function buildSections() {
+    const content = document.getElementById('content');
+    content.replaceChildren();
+    secEls.length = 0;
+    for (const s of SECTIONS) {
+      const el = h('section', { class: 'sec', id: s.id, 'aria-labelledby': 'h-' + s.id },
+        h('h2', { class: 'section-title', id: 'h-' + s.id }, s.title), s.build());
+      el.dataset.title = s.title.toLowerCase();
+      content.append(el);
+      secEls.push(el);
+    }
+  }
+
+  /* search filter */
+  function applyFilter() {
+    const box = document.getElementById('q');
+    const q = (box ? box.value : '').trim().toLowerCase();
+    let anyAll = false;
+    for (const sec of secEls) {
+      const secMatch = !q || sec.dataset.title.includes(q);
+      let anySec = false;
+      for (const c of sec.querySelectorAll('.card')) {
+        let anyCard = false;
+        for (const r of c.querySelectorAll('.row')) {
+          const m = secMatch || r.textContent.toLowerCase().includes(q) ||
+            [...r.querySelectorAll('option')].some(o => o.textContent.toLowerCase().includes(q));
+          r.hidden = !m;
+          if (m && !r.classList.contains('off')) anyCard = true;
+        }
+        // Keep cards without rows (about header etc.) when the section matches.
+        const rowless = !c.querySelector('.row');
+        if (rowless) anyCard = secMatch || c.textContent.toLowerCase().includes(q);
+        c.hidden = !anyCard;
+        if (anyCard) anySec = true;
+        const prev = c.previousElementSibling;
+        if (prev && prev.classList.contains('sub-title')) prev.hidden = !anyCard;
+      }
+      sec.hidden = !anySec;
+      if (anySec) anyAll = true;
+    }
+    const nr = document.getElementById('noResults');
+    nr.hidden = anyAll;
+    if (!anyAll) nr.replaceChildren(h('span', { html: ICON.empty }), t(`لا توجد نتائج مطابقة لـ «${q}»`, `No results for “${q}”`));
+    spy();
+  }
+
+  /* navigation + scroll spy */
+  let navLock = false, lockTimer = 0;
+  function setActive(id) {
+    for (const [k, a] of Object.entries(navLinks)) {
+      a.classList.toggle('active', k === id);
+      if (k === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    }
+  }
+  function goTo(id, smooth) {
+    let el = document.getElementById(id);
+    if (!el || !navLinks[id]) return;
+    if (el.hidden) { const box = document.getElementById('q'); box.value = ''; box.dispatchEvent(new Event('input')); }
+    navLock = true; clearTimeout(lockTimer);
+    setActive(id);
+    if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
+    el.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant', block: 'start' });
+    lockTimer = setTimeout(() => { navLock = false; }, smooth ? 900 : 50);
+  }
+  window.addEventListener('scrollend', () => { if (navLock) { clearTimeout(lockTimer); lockTimer = setTimeout(() => { navLock = false; }, 60); } });
+  function spy() {
+    if (navLock) return;
+    const vis = secEls.filter(s => !s.hidden);
+    if (!vis.length) return;
+    let cur = vis[0];
+    for (const s of vis) if (s.getBoundingClientRect().top <= 110) cur = s;
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+      const last = vis[vis.length - 1];
+      if (last.getBoundingClientRect().top < window.innerHeight * .6) cur = last;
+    }
+    setActive(cur.id);
+  }
+  let spyRaf = 0;
+  window.addEventListener('scroll', () => { if (!spyRaf) spyRaf = requestAnimationFrame(() => { spyRaf = 0; spy(); }); }, { passive: true });
+  window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (navLinks[id]) goTo(id, true); });
+
+  /* ---------- boot ---------- */
+  function showLoadError() {
+    const content = document.getElementById('content');
+    content.replaceChildren(h('section', { class: 'sec' },
+      h('h2', { class: 'section-title' }, t('الإعدادات', 'Settings')),
+      card(stateRow(t('تعذّر تحميل الإعدادات', "Couldn't load settings"), () => { content.replaceChildren(card(stateRow(t('جارٍ التحميل…', 'Loading…')))); init(); }))));
+  }
+  async function init() {
+    try {
+      const s = await brs.call('settings.get');
+      if (!s || typeof s !== 'object') throw new Error('bad settings');
+      S = s;
+    } catch (e) { console.error(e); showLoadError(); return; }
+    S.shields = S.shields || {}; S.downloads = S.downloads || {};
+    syncers.length = 0;
+    buildSections();
+    applyFilter();
+    const id = location.hash.slice(1);
+    if (navLinks[id]) requestAnimationFrame(() => goTo(id, false)); else spy();
+    loadLists(); loadSites(); loadAbout();
+  }
+  buildChrome();
+  document.getElementById('content').append(h('section', { class: 'sec' }, h('div', { class: 'card' }, stateRow(t('جارٍ التحميل…', 'Loading…')))));
+  const hid = location.hash.slice(1);
+  setActive(navLinks[hid] ? hid : 'startup');
+  init();
+})();
+</script>
+</body>
+</html>

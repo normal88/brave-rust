@@ -1,0 +1,1252 @@
+<!doctype html>
+<html lang="{{LANG}}" dir="{{DIR}}">
+<head>
+<meta charset="utf-8">
+<script>window.__BRS_BOOT__ = {{BOOT}};</script>
+<style>
+/* Brave desktop look (2025-26), measured from Brave 1.85 on Windows. */
+:root {
+  --strip: #dfe1e6; --tab-active: #fbfbfc; --tab-hover: #eceef1; --toolbar: #fbfbfc;
+  --omni: #eceef1; --omni-focus: #ffffff; --omni-hover: #e6e8ec;
+  --text: #1d1f24; --text-2: #5e626c; --text-3: #8d919a; --icon: #3b3e45; --icon-off: #b3b6bd;
+  --btn-hover: rgba(0,0,0,.07); --btn-active: rgba(0,0,0,.12);
+  --panel: #ffffff; --panel-border: #d8dade; --panel-hover: #eff0f3; --divider: #e3e5e9;
+  --primary: #4c54d2; --primary-text: #fff; --brave: #fb542b; --danger: #c42b1c;
+  --badge: #fb542b; --selection: rgba(76,84,210,.14); --focus-ring: #4c54d2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --strip: #1e1f23; --tab-active: #38393b; --tab-hover: #2a2b2f; --toolbar: #38393b;
+    --omni: #1c1d1f; --omni-focus: #242528; --omni-hover: #222326;
+    --text: #e8e9eb; --text-2: #a9abb0; --text-3: #7b7e85; --icon: #e3e4e6; --icon-off: #6b6d72;
+    --btn-hover: rgba(255,255,255,.09); --btn-active: rgba(255,255,255,.15);
+    --panel: #2a2b2e; --panel-border: #3e3f43; --panel-hover: #36373b; --divider: #3e3f43;
+    --primary: #8a91ff; --primary-text: #15162b; --selection: rgba(138,145,255,.18); --focus-ring: #8a91ff;
+  }
+}
+body.private {
+  --strip: #1b1533; --tab-active: #2d2550; --tab-hover: #241d42; --toolbar: #2d2550;
+  --omni: #18122e; --omni-focus: #211a3f; --omni-hover: #1d1736;
+  --text: #ece8ff; --text-2: #b4acd6; --text-3: #847ca8; --icon: #e6e1ff; --icon-off: #6e6693;
+  --btn-hover: rgba(255,255,255,.09); --btn-active: rgba(255,255,255,.15);
+  --panel: #2a2347; --panel-border: #40376a; --panel-hover: #352c5a; --divider: #40376a;
+  --primary: #a99bff; --primary-text: #1b1533; --selection: rgba(169,155,255,.2); --focus-ring: #a99bff;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; user-select: none; background: transparent;
+  color: var(--text); font: 12px "Segoe UI Variable Text", "Segoe UI", Tahoma, sans-serif;
+}
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: default; }
+input, select { font: inherit; color: inherit; }
+svg { display: block; flex: none; }
+[dir=rtl] .flip svg, [dir=rtl] svg.flip { transform: scaleX(-1); }
+[hidden] { display: none !important; }
+
+/* ------------------------------------------------ tab strip */
+#top { position: absolute; inset-inline: 0; top: 0; }
+#strip { height: 39px; display: flex; align-items: flex-start; background: var(--strip); padding-inline-start: 6px; }
+#tabs { display: flex; min-width: 0; flex: 0 1 auto; height: 100%; padding-top: 4px; gap: 2px; position: relative; }
+.tab {
+  position: relative; height: 31px; width: 240px; min-width: 40px; flex: 0 1 240px;
+  display: flex; align-items: center; gap: 8px; padding-inline: 10px 6px;
+  border-radius: 8px; color: var(--text-2); transition: background .1s;
+}
+.tab:hover { background: var(--tab-hover); color: var(--text); }
+.tab.active { background: var(--tab-active); color: var(--text); }
+.tab.dragging { z-index: 5; transition: none; opacity: .95; }
+.tab .fav { width: 16px; height: 16px; flex: none; position: relative; display: grid; place-items: center; }
+.tab .fav img { width: 16px; height: 16px; border-radius: 2px; }
+.tab .spin {
+  width: 14px; height: 14px; border-radius: 50%; border: 2px solid transparent;
+  border-top-color: var(--primary); border-inline-end-color: var(--primary); animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.tab .title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-align: start; }
+/* fade the end of the title, whichever direction the title itself is written in */
+.tab .title[dir=ltr] { mask-image: linear-gradient(to left, transparent 0, #000 18px); }
+.tab .title[dir=rtl] { mask-image: linear-gradient(to right, transparent 0, #000 18px); }
+.tab .audio { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 4px; color: var(--text-2); }
+.tab .audio:hover { background: var(--btn-hover); }
+.tab .close {
+  width: 18px; height: 18px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--text-2);
+}
+.tab .close:hover { background: var(--btn-hover); color: var(--text); }
+.tab.narrow .title, .tab.narrow .audio { display: none; }
+.tab.narrow:not(.active) .close { display: none; }
+.tab.narrow { justify-content: center; padding-inline: 0; }
+#newtab { width: 28px; height: 28px; margin-top: 6px; margin-inline-start: 4px; border-radius: 8px; display: grid; place-items: center; color: var(--icon); flex: none; }
+#newtab:hover { background: var(--btn-hover); }
+#drag { flex: 1; height: 100%; min-width: 40px; }
+#tabsearch { width: 28px; height: 28px; margin-top: 6px; border-radius: 8px; display: grid; place-items: center; color: var(--icon); flex: none; margin-inline-end: 6px; }
+#tabsearch:hover { background: var(--btn-hover); }
+.caption { display: flex; height: 100%; flex: none; }
+.caption button { width: 45px; height: 100%; display: grid; place-items: center; color: var(--icon); }
+.caption button:hover { background: var(--btn-hover); }
+.caption #wclose:hover { background: #c42b1c; color: #fff; }
+
+/* ------------------------------------------------ toolbar */
+#toolbar {
+  height: 37px; background: var(--toolbar); display: grid; align-items: center;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 1080px) minmax(max-content, 1fr); padding-inline: 4px;
+}
+#toolbar.wide { grid-template-columns: max-content 1fr max-content; }
+.group { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.group.start { justify-content: flex-start; }
+.group.start .grow { flex: 1; }
+.group.end { justify-content: flex-end; }
+.tb {
+  width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--icon); flex: none; position: relative;
+}
+.tb:hover:not(:disabled) { background: var(--btn-hover); }
+.tb:active:not(:disabled) { background: var(--btn-active); }
+.tb:disabled { color: var(--icon-off); }
+.tb.on { color: var(--primary); }
+#bookmarkbtn { margin-inline-end: 6px; }
+#bookmarkbtn.on { color: var(--primary); }
+
+#omnibox-wrap { position: relative; min-width: 0; margin-inline: 4px; }
+#omnibox {
+  height: 30px; border-radius: 8px; background: var(--omni); display: flex; align-items: center; gap: 2px;
+  padding-inline: 3px; position: relative; transition: background .1s;
+}
+#omnibox:hover { background: var(--omni-hover); }
+#omnibox.focused { background: var(--omni-focus); box-shadow: inset 0 0 0 1px var(--focus-ring); }
+#omnibox.open { border-radius: 8px 8px 0 0; box-shadow: none; background: var(--panel); }
+.omni-btn { width: 26px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--text-2); flex: none; }
+.omni-btn:hover { background: var(--btn-hover); color: var(--text); }
+#siteinfo.secure { color: var(--text-2); }
+#siteinfo.insecure { color: var(--danger); }
+#addr-box { flex: 1; min-width: 0; position: relative; height: 100%; display: flex; align-items: center; padding-inline-start: 4px; }
+#addr {
+  width: 100%; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text);
+  font-size: 14px; direction: ltr; text-align: left; padding: 0;
+}
+[dir=rtl] #addr:placeholder-shown { direction: rtl; text-align: right; }
+#addr::placeholder { color: var(--text-3); }
+#addr-display {
+  position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none;
+  font-size: 14px; white-space: nowrap; overflow: hidden; direction: ltr; justify-content: flex-start;
+}
+[dir=rtl] #addr-display { justify-content: flex-start; }
+#addr-display .host { color: var(--text); }
+#addr-display .rest { color: var(--text-3); }
+#addr-display .scheme { color: var(--danger); }
+#omnibox.focused #addr-display, #addr-display.empty { display: none; }
+#omnibox:not(.focused) #addr.has-display { color: transparent; }
+#zoombtn { font-size: 11px; width: auto; padding-inline: 6px; color: var(--text-2); }
+.omni-sep { width: 1px; height: 18px; background: var(--divider); margin-inline: 3px; flex: none; }
+#shieldsbtn { width: 30px; position: relative; color: var(--icon); }
+#shieldsbtn.off { color: var(--icon-off); }
+#shieldsbtn .badge {
+  position: absolute; bottom: 0; inset-inline-end: 0; min-width: 14px; height: 13px; padding: 0 3px; border-radius: 4px;
+  background: var(--badge); color: #fff; font-size: 9px; font-weight: 700; line-height: 13px; text-align: center;
+}
+#dlbtn .ring { position: absolute; inset: 3px; }
+
+/* ------------------------------------------------ bookmarks bar */
+#bmbar { height: 30px; background: var(--toolbar); display: flex; align-items: center; gap: 2px; padding: 0 8px 2px; overflow: hidden; border-bottom: 1px solid var(--divider); }
+.bm { height: 26px; max-width: 180px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 6px; color: var(--text); flex: none; }
+.bm:hover { background: var(--btn-hover); }
+.bm img { width: 16px; height: 16px; border-radius: 2px; }
+.bm span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bmbar .empty { color: var(--text-3); padding: 0 6px; }
+
+/* ------------------------------------------------ floating panels */
+.floating {
+  position: absolute; background: var(--panel); border: 1px solid var(--panel-border); border-radius: 8px;
+  color: var(--text); z-index: 50; overflow: hidden;
+}
+.menu { min-width: 280px; padding: 6px 0; font-size: 13px; }
+.mi { height: 32px; display: flex; align-items: center; gap: 12px; padding-inline: 14px; }
+.mi:hover, .mi.sel { background: var(--panel-hover); }
+.mi .ic { width: 18px; color: var(--text-2); display: grid; place-items: center; }
+.mi .label { flex: 1; white-space: nowrap; }
+.mi .key { color: var(--text-3); font-size: 12px; direction: ltr; }
+.mi.disabled { color: var(--text-3); pointer-events: none; }
+.msep { height: 1px; background: var(--divider); margin: 5px 0; }
+.zoomrow { display: flex; align-items: center; gap: 4px; padding-inline: 14px 6px; height: 36px; }
+.zoomrow .label { flex: 1; }
+.zoomrow .zb { width: 32px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--text); }
+.zoomrow .zb:hover { background: var(--panel-hover); }
+.zoomrow .zv { min-width: 48px; text-align: center; }
+
+/* Shields panel */
+#shields { width: 380px; }
+.sh-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+.sh-head img { width: 20px; height: 20px; border-radius: 4px; }
+.sh-head .host { font-size: 15px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; text-align: start; }
+.sh-main { display: flex; align-items: center; gap: 14px; padding: 6px 16px 14px; }
+.sh-main .lion { width: 54px; height: 54px; color: var(--brave); }
+.sh-main.off .lion { color: var(--icon-off); }
+.sh-main .txt { flex: 1; }
+.sh-main .st { font-size: 15px; font-weight: 600; }
+.sh-main .sub { color: var(--text-2); font-size: 12px; margin-top: 2px; }
+.sw { position: relative; width: 44px; height: 24px; flex: none; }
+.sw input { position: absolute; inset: 0; opacity: 0; margin: 0; z-index: 1; }
+.sw span { position: absolute; inset: 0; border-radius: 12px; background: var(--icon-off); transition: background .15s; }
+.sw span::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: inset-inline-start .15s; }
+.sw input:checked + span { background: var(--primary); }
+.sw input:checked + span::after { inset-inline-start: 23px; }
+.sw.small { width: 36px; height: 20px; }
+.sw.small span::after { width: 14px; height: 14px; }
+.sw.small input:checked + span::after { inset-inline-start: 19px; }
+.sh-count { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--divider); }
+.sh-count:hover { background: var(--panel-hover); }
+.sh-count .n { font-size: 24px; font-weight: 600; min-width: 36px; color: var(--brave); }
+.sh-count .l { flex: 1; color: var(--text); }
+.sh-list { max-height: 160px; overflow: auto; padding: 0 16px 10px; font-size: 11px; color: var(--text-2); direction: ltr; text-align: left; }
+.sh-list div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0; }
+.sh-adv-h { display: flex; align-items: center; padding: 10px 16px; border-top: 1px solid var(--divider); font-weight: 600; }
+.sh-adv-h:hover { background: var(--panel-hover); }
+.sh-adv-h .label { flex: 1; }
+.sh-adv-h svg { transition: transform .15s; }
+.sh-adv-h.open svg { transform: rotate(180deg); }
+.sh-row { display: flex; align-items: center; gap: 10px; padding: 7px 16px; }
+.sh-row .label { flex: 1; }
+.sh-row select {
+  height: 28px; border-radius: 6px; border: 1px solid var(--panel-border); background: var(--panel); color: var(--text); padding: 0 6px; outline: none;
+}
+.sh-foot { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--divider); color: var(--primary); }
+.sh-foot:hover { background: var(--panel-hover); }
+.sh-note { padding: 0 16px 12px; color: var(--text-2); font-size: 12px; }
+
+/* Downloads bubble / bookmark bubble / page info */
+.bubble { width: 340px; padding: 14px 16px; font-size: 13px; }
+.bubble h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+.bubble .fld { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.bubble .fld label { width: 70px; color: var(--text-2); }
+.bubble .fld input, .bubble .fld select {
+  flex: 1; height: 30px; border-radius: 6px; border: 1px solid var(--panel-border); background: var(--omni); color: var(--text); padding: 0 8px; outline: none;
+}
+.bubble .fld input:focus { border-color: var(--focus-ring); }
+.bubble .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.pbtn { height: 30px; padding: 0 14px; border-radius: 15px; border: 1px solid var(--panel-border); font-weight: 600; }
+.pbtn:hover { background: var(--panel-hover); }
+.pbtn.primary { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+#downloads { width: 360px; padding: 8px 0; }
+#downloads h3 { margin: 4px 16px 8px; font-size: 14px; }
+.dl { display: flex; gap: 10px; align-items: center; padding: 8px 16px; }
+.dl:hover { background: var(--panel-hover); }
+.dl .fi { width: 28px; height: 28px; border-radius: 6px; background: var(--omni); display: grid; place-items: center; color: var(--text-2); flex: none; }
+.dl .info { flex: 1; min-width: 0; }
+.dl .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.dl .st { color: var(--text-2); font-size: 11.5px; margin-top: 2px; }
+.dl .bar { height: 3px; border-radius: 2px; background: var(--divider); margin-top: 5px; overflow: hidden; }
+.dl .bar i { display: block; height: 100%; background: var(--primary); }
+.dl .act { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--text-2); }
+.dl .act:hover { background: var(--btn-hover); color: var(--text); }
+.dl-foot { padding: 10px 16px 4px; color: var(--primary); border-top: 1px solid var(--divider); margin-top: 6px; }
+.dl-foot:hover { text-decoration: underline; }
+.dl-empty { padding: 18px 16px; color: var(--text-2); }
+.pi-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
+.pi-row .ic { color: var(--text-2); }
+.pi-row.link { color: var(--primary); }
+.pi-row.link:hover { text-decoration: underline; }
+
+/* omnibox dropdown */
+#suggest { border-radius: 0 0 8px 8px; border-top: 1px solid var(--divider); padding: 4px 0 6px; }
+.sg { height: 34px; display: flex; align-items: center; gap: 12px; padding-inline: 12px; font-size: 13.5px; }
+.sg.sel { background: var(--selection); }
+.sg:hover:not(.sel) { background: var(--panel-hover); }
+.sg .ic { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); flex: none; }
+.sg .ic img { width: 16px; height: 16px; border-radius: 2px; }
+.sg .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sg .u { color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; direction: ltr; flex: 1; text-align: start; }
+.sg .dash { color: var(--text-3); }
+.sg .hint { color: var(--text-3); flex: none; margin-inline-start: auto; }
+
+/* find bar */
+#findbar { width: 380px; height: 44px; display: flex; align-items: center; gap: 4px; padding-inline: 12px 6px; border-radius: 0 0 8px 8px; border-top: 0; }
+#findbar input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 13px; }
+#findcount { color: var(--text-3); font-size: 12px; min-width: 40px; text-align: center; }
+#findbar .vsep { width: 1px; height: 22px; background: var(--divider); margin: 0 4px; }
+
+/* tab hover card */
+#hovercard { width: 260px; padding: 10px 12px; pointer-events: none; }
+#hovercard .t { font-weight: 600; font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#hovercard .h { color: var(--text-2); font-size: 12px; margin-top: 4px; direction: ltr; text-align: start; }
+
+/* tab search */
+#tabsearchpanel { width: 340px; padding: 8px 0; }
+#tabsearchpanel input { width: calc(100% - 24px); margin: 4px 12px 8px; height: 32px; border-radius: 16px; border: 1px solid var(--panel-border); background: var(--omni); color: var(--text); padding: 0 12px; outline: none; }
+.ts { display: flex; align-items: center; gap: 10px; padding: 7px 14px; }
+.ts:hover { background: var(--panel-hover); }
+.ts img { width: 16px; height: 16px; border-radius: 2px; }
+.ts .tt { flex: 1; min-width: 0; }
+.ts .tt div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ts .tt .h { color: var(--text-3); font-size: 11.5px; direction: ltr; text-align: start; }
+.ts-h { padding: 6px 14px; color: var(--text-3); font-size: 11.5px; }
+#toast { position: absolute; padding: 8px 14px; font-size: 12.5px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="top">
+  <div id="strip">
+    <div id="tabs"></div>
+    <button id="newtab"></button>
+    <div id="drag"></div>
+    <button id="tabsearch"></button>
+    <div class="caption">
+      <button id="wmin"></button><button id="wmax"></button><button id="wclose"></button>
+    </div>
+  </div>
+  <div id="toolbar">
+    <div class="group start">
+      <button class="tb flip" id="back" disabled></button>
+      <button class="tb flip" id="forward" disabled></button>
+      <button class="tb" id="reload"></button>
+      <button class="tb" id="home" hidden></button>
+      <div class="grow"></div>
+      <button class="tb" id="bookmarkbtn"></button>
+    </div>
+    <div id="omnibox-wrap">
+      <div id="omnibox">
+        <button class="omni-btn" id="siteinfo"></button>
+        <div id="addr-box">
+          <input id="addr" spellcheck="false" autocomplete="off">
+          <div id="addr-display" class="empty"></div>
+        </div>
+        <button class="omni-btn" id="zoombtn" hidden></button>
+        <div class="omni-sep" id="omnisep"></div>
+        <button class="omni-btn" id="shieldsbtn"><span class="badge" hidden></span></button>
+      </div>
+    </div>
+    <div class="group end">
+      <button class="tb" id="dlbtn" hidden></button>
+      <button class="tb" id="menubtn"></button>
+    </div>
+  </div>
+  <div id="bmbar" hidden></div>
+</div>
+
+<div class="floating menu" id="menu" hidden></div>
+<div class="floating menu" id="tabmenu" hidden></div>
+<div class="floating menu" id="bmmenu" hidden></div>
+<div class="floating" id="shields" hidden></div>
+<div class="floating" id="downloads" hidden></div>
+<div class="floating bubble" id="bmbubble" hidden></div>
+<div class="floating bubble" id="pageinfo" hidden></div>
+<div class="floating" id="suggest" hidden></div>
+<div class="floating" id="findbar" hidden>
+  <input id="findinput" spellcheck="false">
+  <span id="findcount"></span>
+  <div class="vsep"></div>
+  <button class="tb" id="findprev"></button>
+  <button class="tb" id="findnext"></button>
+  <button class="tb" id="findclose"></button>
+</div>
+<div class="floating" id="hovercard" hidden><div class="t"></div><div class="h"></div></div>
+<div class="floating" id="tabsearchpanel" hidden></div>
+<div class="floating" id="toast" hidden></div>
+
+<script>
+(() => {
+'use strict';
+const BOOT = window.__BRS_BOOT__ || { lang: 'ar', private: false };
+const L = BOOT.lang === 'en' ? 'en' : 'ar';
+const S = {
+  ar: {
+    newTab: 'تبويب جديد', newWindow: 'نافذة جديدة', newPrivate: 'نافذة خاصة جديدة', history: 'السجل',
+    bookmarks: 'الإشارات المرجعية', bookmarkManager: 'مدير الإشارات المرجعية', showBar: 'إظهار شريط الإشارات',
+    downloads: 'التنزيلات', zoom: 'التكبير/التصغير', print: 'طباعة...', find: 'البحث في الصفحة...',
+    devtools: 'أدوات المطوّرين', reopen: 'إعادة فتح التبويب المغلق', clearData: 'محو بيانات التصفح...',
+    settings: 'الإعدادات', about: 'حول BraveRust', exit: 'خروج', fullscreen: 'ملء الشاشة',
+    back: 'رجوع', forward: 'تقدّم', reload: 'إعادة التحميل', stop: 'إيقاف التحميل', home: 'الصفحة الرئيسية',
+    bookmarkThis: 'إضافة إشارة مرجعية لهذا التبويب', editBookmark: 'تعديل الإشارة المرجعية',
+    placeholder: 'ابحث باستخدام {e} أو اكتب عنوان URL', menu: 'تخصيص BraveRust والتحكم فيه',
+    minimize: 'تصغير', maximize: 'تكبير', restore: 'استعادة', close: 'إغلاق', searchTabs: 'البحث في التبويبات',
+    shields: 'الدروع', shieldsUp: 'الدروع مفعّلة', shieldsDown: 'الدروع متوقفة',
+    shieldsUpSub: 'إذا لم يعمل الموقع بشكل صحيح، جرّب إيقاف الدروع.', shieldsDownSub: 'أنت تسمح بالإعلانات والمتتبعات على هذا الموقع.',
+    blockedItems: 'متتبعات وإعلانات محظورة', advanced: 'عناصر التحكم المتقدمة',
+    adsBlocking: 'حظر المتتبعات والإعلانات', aggressive: 'قوي', standard: 'عادي', allowAll: 'السماح للكل',
+    https: 'ترقية الاتصالات إلى HTTPS', strict: 'صارم', disabled: 'معطّل',
+    scripts: 'حظر النصوص البرمجية', fingerprinting: 'حظر البصمة الرقمية', globalShields: 'إعدادات الدروع العامة',
+    shieldsNA: 'الدروع غير متاحة لهذه الصفحة.', recentDownloads: 'التنزيلات الأخيرة', allDownloads: 'عرض كل التنزيلات',
+    noDownloads: 'لا توجد تنزيلات حديثة', showFolder: 'إظهار في المجلد', open: 'فتح', cancel: 'إلغاء', pause: 'إيقاف مؤقت', resume: 'استئناف',
+    completed: 'اكتمل', cancelled: 'أُلغي', failed: 'فشل', paused: 'متوقف مؤقتًا',
+    bookmarkAdded: 'تمت إضافة الإشارة المرجعية', name: 'الاسم', folder: 'المجلد', barFolder: 'شريط الإشارات', otherFolder: 'إشارات أخرى',
+    remove: 'إزالة', done: 'تم', secure: 'الاتصال آمن', insecure: 'الاتصال غير آمن', secureSub: 'تُرسَل معلوماتك بشكل خاص إلى هذا الموقع.',
+    insecureSub: 'لا تُدخل معلومات حساسة في هذا الموقع.', siteSettings: 'إعدادات الموقع', internalPage: 'أنت تشاهد صفحة BraveRust آمنة',
+    searchWith: 'بحث {e}', newTabRight: 'تبويب جديد بجانبه', duplicate: 'تكرار', mute: 'كتم الموقع', unmute: 'إلغاء كتم الموقع',
+    closeTab: 'إغلاق التبويب', closeOthers: 'إغلاق التبويبات الأخرى', closeRight: 'إغلاق التبويبات التالية',
+    openTabs: 'التبويبات المفتوحة', noResults: 'لا توجد نتائج', of: 'من', updateLists: 'تحديث قوائم الفلترة',
+    bmOpenNew: 'فتح في تبويب جديد', bmDelete: 'حذف', bmEmpty: 'لإضافة إشارة مرجعية بسرعة، اضغط على أيقونة الإشارة أو Ctrl+D',
+    lists: 'قوائم الفلترة: {n} قاعدة', listsLoading: 'جارٍ تحميل قوائم الفلترة…', private: 'خاص',
+  },
+  en: {
+    newTab: 'New tab', newWindow: 'New window', newPrivate: 'New private window', history: 'History',
+    bookmarks: 'Bookmarks', bookmarkManager: 'Bookmark manager', showBar: 'Show bookmarks bar',
+    downloads: 'Downloads', zoom: 'Zoom', print: 'Print...', find: 'Find...', devtools: 'Developer tools',
+    reopen: 'Reopen closed tab', clearData: 'Clear browsing data...', settings: 'Settings', about: 'About BraveRust',
+    exit: 'Exit', fullscreen: 'Full screen', back: 'Back', forward: 'Forward', reload: 'Reload', stop: 'Stop loading',
+    home: 'Home', bookmarkThis: 'Bookmark this tab', editBookmark: 'Edit bookmark',
+    placeholder: 'Search {e} or type a URL', menu: 'Customize and control BraveRust', minimize: 'Minimize',
+    maximize: 'Maximize', restore: 'Restore', close: 'Close', searchTabs: 'Search tabs', shields: 'Shields',
+    shieldsUp: 'Shields are UP', shieldsDown: 'Shields are DOWN',
+    shieldsUpSub: "If this site isn't working right, try turning Shields off.", shieldsDownSub: "You're allowing ads and trackers on this site.",
+    blockedItems: 'Trackers & ads blocked', advanced: 'Advanced controls', adsBlocking: 'Trackers & ads blocking',
+    aggressive: 'Aggressive', standard: 'Standard', allowAll: 'Allow all', https: 'Upgrade connections to HTTPS',
+    strict: 'Strict', disabled: 'Disabled', scripts: 'Block scripts', fingerprinting: 'Block fingerprinting',
+    globalShields: 'Global Shields defaults', shieldsNA: "Shields aren't available on this page.",
+    recentDownloads: 'Recent downloads', allDownloads: 'Show all downloads', noDownloads: 'No recent downloads',
+    showFolder: 'Show in folder', open: 'Open', cancel: 'Cancel', pause: 'Pause', resume: 'Resume',
+    completed: 'Completed', cancelled: 'Cancelled', failed: 'Failed', paused: 'Paused',
+    bookmarkAdded: 'Bookmark added', name: 'Name', folder: 'Folder', barFolder: 'Bookmarks bar', otherFolder: 'Other bookmarks',
+    remove: 'Remove', done: 'Done', secure: 'Connection is secure', insecure: 'Connection is not secure',
+    secureSub: 'Your information is private when it is sent to this site.', insecureSub: "Don't enter sensitive information on this site.",
+    siteSettings: 'Site settings', internalPage: "You're viewing a secure BraveRust page", searchWith: '{e} Search',
+    newTabRight: 'New tab to the right', duplicate: 'Duplicate', mute: 'Mute site', unmute: 'Unmute site',
+    closeTab: 'Close', closeOthers: 'Close other tabs', closeRight: 'Close tabs to the right', openTabs: 'Open tabs',
+    noResults: 'No results', of: 'of', updateLists: 'Update filter lists', bmOpenNew: 'Open in new tab', bmDelete: 'Delete',
+    bmEmpty: 'For quick access, place your bookmarks here on the bookmarks bar.',
+    lists: 'Filter lists: {n} rules', listsLoading: 'Loading filter lists…', private: 'Private',
+  },
+};
+const t = (k, vars) => {
+  let s = (S[L] && S[L][k]) || S.en[k] || k;
+  if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace('{' + a + '}', b);
+  return s;
+};
+const $ = (id) => document.getElementById(id);
+const send = (type, extra) => window.ipc.postMessage(JSON.stringify(Object.assign({ t: type }, extra || {})));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+if (BOOT.private) document.body.classList.add('private');
+
+// ------------------------------------------------ icons (Leo-style, 1.5px strokes)
+const sv = (d, size = 18, extra = '') => `<svg width="${size}" height="${size}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+const I = {
+  back: sv('<path d="M12.5 4.5L7 10l5.5 5.5"/>'),
+  forward: sv('<path d="M7.5 4.5L13 10l-5.5 5.5"/>'),
+  reload: sv('<path d="M15.8 10a5.8 5.8 0 1 1-1.7-4.1"/><path d="M14.6 3v3.2h-3.2"/>'),
+  stop: sv('<path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>'),
+  home: sv('<path d="M3.5 9L10 3.8 16.5 9v7a.8.8 0 0 1-.8.8H12.5V12h-5v4.8H4.3a.8.8 0 0 1-.8-.8z"/>'),
+  bookmark: sv('<path d="M5.5 3.5h9v13l-4.5-3.2-4.5 3.2z"/>'),
+  bookmarkOn: sv('<path d="M5.5 3.5h9v13l-4.5-3.2-4.5 3.2z" fill="currentColor"/>'),
+  tune: sv('<path d="M3.5 6.5h6M13.5 6.5h3M3.5 13.5h3M10.5 13.5h6"/><circle cx="11.5" cy="6.5" r="2"/><circle cx="8.5" cy="13.5" r="2"/>', 16),
+  lock: sv('<rect x="4.5" y="8.5" width="11" height="8" rx="1.8"/><path d="M7 8.5V6.3a3 3 0 0 1 6 0v2.2"/>', 16),
+  warn: sv('<path d="M10 3.5l7 12.5H3z"/><path d="M10 8.5v3.5M10 14.3v.2"/>', 16),
+  shieldSmall: sv('<path d="M10 2.8l6 2.3v4.6c0 3.8-2.6 6.6-6 7.6-3.4-1-6-3.8-6-7.6V5.1z"/>', 16),
+  menu: sv('<path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/>'),
+  plus: sv('<path d="M10 4v12M4 10h12"/>'),
+  chevron: sv('<path d="M5.5 8l4.5 4.5L14.5 8"/>'),
+  close: sv('<path d="M5 5l10 10M15 5L5 15"/>', 12, 'stroke-width="1.8"'),
+  closeBig: sv('<path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>'),
+  min: sv('<path d="M4.5 10h11"/>', 12, 'stroke-width="1.1"'),
+  max: sv('<rect x="4.5" y="4.5" width="11" height="11" rx="1"/>', 12, 'stroke-width="1.1"'),
+  restore: sv('<rect x="4.5" y="6.5" width="9" height="9" rx="1"/><path d="M7 4.5h7.5a1 1 0 0 1 1 1V13"/>', 12, 'stroke-width="1.1"'),
+  download: sv('<path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12"/>'),
+  folder: sv('<path d="M3 6a1.5 1.5 0 0 1 1.5-1.5h3.3l1.7 1.8h6A1.5 1.5 0 0 1 17 7.8v6.7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/>', 16),
+  file: sv('<path d="M5.5 2.5h6l4 4v11h-10z"/><path d="M11.5 2.5v4h4"/>', 16),
+  search: sv('<circle cx="9" cy="9" r="5.3"/><path d="M13 13l3.5 3.5"/>', 16),
+  globe: sv('<circle cx="10" cy="10" r="6.8"/><path d="M3.2 10h13.6M10 3.2c2.2 2.4 2.2 11.2 0 13.6M10 3.2c-2.2 2.4-2.2 11.2 0 13.6"/>', 16),
+  clock: sv('<circle cx="10" cy="10" r="6.8"/><path d="M10 6v4l2.6 1.6"/>', 16),
+  star: sv('<path d="M10 3.5l2 4.2 4.5.6-3.3 3.1.8 4.5L10 13.7l-4 2.2.8-4.5-3.3-3.1 4.5-.6z"/>', 16),
+  up: sv('<path d="M5.5 12.5L10 8l4.5 4.5"/>', 16),
+  down: sv('<path d="M5.5 8l4.5 4.5L14.5 8"/>', 16),
+  history: sv('<path d="M3.8 10a6.2 6.2 0 1 0 1.8-4.4L3.5 7.7"/><path d="M3.5 4v3.7h3.7M10 6.5V10l2.5 1.5"/>', 16),
+  gear: sv('<circle cx="10" cy="10" r="2.5"/><path d="M10 2.8v1.8M10 15.4v1.8M17.2 10h-1.8M4.6 10H2.8M15.1 4.9l-1.3 1.3M6.2 13.8l-1.3 1.3M15.1 15.1l-1.3-1.3M6.2 6.2L4.9 4.9"/>', 16),
+  info: sv('<circle cx="10" cy="10" r="6.8"/><path d="M10 9v4.5M10 6.5v.2"/>', 16),
+  printer: sv('<path d="M6 7.5V3.5h8v4M6 13.5H4.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H14"/><path d="M6 11.5h8v5H6z"/>', 16),
+  code: sv('<path d="M7 6l-4 4 4 4M13 6l4 4-4 4"/>', 16),
+  window: sv('<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M3 7.5h14"/>', 16),
+  mask: sv('<path d="M3 8.5c0-1.5 3-2.5 7-2.5s7 1 7 2.5c0 3-2 5.5-4 5.5-1.3 0-2-1.5-3-1.5s-1.7 1.5-3 1.5c-2 0-4-2.5-4-5.5z"/><circle cx="7" cy="9.5" r="1"/><circle cx="13" cy="9.5" r="1"/>', 16),
+  tab: sv('<rect x="3" y="5" width="14" height="11" rx="1.5"/><path d="M3 8h6V5"/>', 16),
+  trash: sv('<path d="M4.5 6h11M8 6V4.5h4V6M6 6l.7 10h6.6L14 6"/>', 16),
+  exit: sv('<path d="M8 4.5H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M12 6.5l3.5 3.5-3.5 3.5M15.5 10H8"/>', 16),
+  speaker: sv('<path d="M4 8h2.5L10 5v10l-3.5-3H4z"/><path d="M13 7.5a3.5 3.5 0 0 1 0 5M14.8 5.5a6 6 0 0 1 0 9"/>', 14),
+  speakerOff: sv('<path d="M4 8h2.5L10 5v10l-3.5-3H4z"/><path d="M13 8l4 4M17 8l-4 4"/>', 14),
+  fullscreen: sv('<path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4"/>', 16),
+  minus: sv('<path d="M5 10h10"/>', 16),
+  plusSm: sv('<path d="M10 5v10M5 10h10"/>', 16),
+  // Lion head (monochrome, like Brave's Shields button in the address bar).
+  lion: `<svg width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M7.1 2.4l2.3.9h5.2l2.3-.9 2.6 2.9-.6 2 .9 1.6-1.1 5.3-2.1 6-3.3 2.4h-2.6l-3.3-2.4-2.1-6-1.1-5.3.9-1.6-.6-2z"/><path fill="none" stroke="var(--omni)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" d="M8.6 10.6l2 .7M15.4 10.6l-2 .7M10.2 14.6l1.8 1.2 1.8-1.2M12 15.8v1.6"/></svg>`,
+  lionBig: `<svg width="54" height="54" viewBox="0 0 24 24"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a45"/><stop offset="1" stop-color="#fb542b"/></linearGradient></defs><path fill="currentColor" d="M7.1 2.4l2.3.9h5.2l2.3-.9 2.6 2.9-.6 2 .9 1.6-1.1 5.3-2.1 6-3.3 2.4h-2.6l-3.3-2.4-2.1-6-1.1-5.3.9-1.6-.6-2z"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M8.6 10.6l2 .7M15.4 10.6l-2 .7M10.2 14.6l1.8 1.2 1.8-1.2M12 15.8v1.6"/></svg>`,
+};
+const globeData = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="#8d919a" stroke-width="1.4"><circle cx="10" cy="10" r="6.8"/><path d="M3.2 10h13.6M10 3.2c2.2 2.4 2.2 11.2 0 13.6M10 3.2c-2.2 2.4-2.2 11.2 0 13.6"/></svg>');
+const braveData = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#fb542b" d="M7.1 2.4l2.3.9h5.2l2.3-.9 2.6 2.9-.6 2 .9 1.6-1.1 5.3-2.1 6-3.3 2.4h-2.6l-3.3-2.4-2.1-6-1.1-5.3.9-1.6-.6-2z"/></svg>');
+const privateData = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="#b4acd6" stroke-width="1.5"><path d="M3 8.5c0-1.5 3-2.5 7-2.5s7 1 7 2.5c0 3-2 5.5-4 5.5-1.3 0-2-1.5-3-1.5s-1.7 1.5-3 1.5c-2 0-4-2.5-4-5.5z"/></svg>');
+
+function favFor(item) {
+  if (!item) return globeData;
+  if (item.internal || (item.url || '').startsWith('http://brs.')) return BOOT.private && (item.url || '').startsWith('http://brs.newtab') ? privateData : braveData;
+  if (item.favicon) return item.favicon;
+  try { const u = new URL(item.url); if (u.protocol.startsWith('http')) return u.origin + '/favicon.ico'; } catch (e) {}
+  return globeData;
+}
+function imgTag(src, cls) { return `<img class="${cls || ''}" src="${esc(src)}" onerror="this.onerror=null;this.src='${globeData}'" alt="">`; }
+
+// static icons
+$('newtab').innerHTML = I.plus; $('newtab').title = t('newTab') + ' (Ctrl+T)';
+$('tabsearch').innerHTML = I.chevron; $('tabsearch').title = t('searchTabs');
+$('wmin').innerHTML = I.min; $('wmin').title = t('minimize');
+$('wclose').innerHTML = I.close; $('wclose').title = t('close');
+$('back').innerHTML = I.back; $('back').title = t('back');
+$('forward').innerHTML = I.forward; $('forward').title = t('forward');
+$('home').innerHTML = I.home; $('home').title = t('home');
+$('menubtn').innerHTML = I.menu; $('menubtn').title = t('menu');
+$('dlbtn').title = t('downloads');
+$('findprev').innerHTML = I.up; $('findnext').innerHTML = I.down; $('findclose').innerHTML = I.closeBig;
+$('shieldsbtn').insertAdjacentHTML('afterbegin', I.lion); $('shieldsbtn').title = t('shields');
+
+// ------------------------------------------------ state + rendering
+let state = { tabs: [], tab: null, settings: {}, bookmarksBar: [], downloads: [], engine: {} };
+let editing = false;
+let lastActive = null;
+const tabEls = new Map();
+
+function render() {
+  const s = state;
+  document.documentElement.lang = L;
+  renderTabs();
+  const tab = s.tab || {};
+  $('back').disabled = !tab.canBack;
+  $('forward').disabled = !tab.canForward;
+  $('reload').innerHTML = tab.loading ? I.stop : I.reload;
+  $('reload').title = tab.loading ? t('stop') : t('reload') + ' (F5)';
+  $('home').hidden = !s.settings.showHomeButton;
+  $('wmax').innerHTML = s.maximized ? I.restore : I.max;
+  $('wmax').title = s.maximized ? t('restore') : t('maximize');
+  $('toolbar').classList.toggle('wide', !!s.settings.wideAddressBar);
+
+  // bookmark star
+  const bmb = $('bookmarkbtn');
+  bmb.innerHTML = tab.bookmark ? I.bookmarkOn : I.bookmark;
+  bmb.classList.toggle('on', !!tab.bookmark);
+  bmb.title = tab.bookmark ? t('editBookmark') : t('bookmarkThis') + ' (Ctrl+D)';
+  bmb.disabled = !tab.web;
+
+  // address bar
+  const addr = $('addr');
+  addr.placeholder = t('placeholder', { e: s.settings.engine || 'Brave Search' });
+  if (!editing || s.active !== lastActive) {
+    addr.value = tab.display || '';
+    renderDisplay(tab);
+  }
+  lastActive = s.active;
+  const si = $('siteinfo');
+  if (tab.internal || tab.newtab) { si.innerHTML = I.shieldSmall; si.className = 'omni-btn'; }
+  else if (tab.secure) { si.innerHTML = I.tune; si.className = 'omni-btn secure'; }
+  else if (tab.web) { si.innerHTML = I.warn; si.className = 'omni-btn insecure'; }
+  else { si.innerHTML = I.search; si.className = 'omni-btn'; }
+
+  const zb = $('zoombtn');
+  zb.hidden = !tab.zoom || tab.zoom === 100;
+  zb.textContent = (tab.zoom || 100) + '%';
+
+  // shields
+  const sb = $('shieldsbtn');
+  const on = tab.web ? tab.shields && tab.shields.shields : true;
+  sb.classList.toggle('off', !on || !tab.web);
+  const badge = sb.querySelector('.badge');
+  const n = tab.blocked || 0;
+  badge.hidden = !(s.settings.showCount && on && tab.web && n > 0);
+  badge.textContent = n > 99 ? '99+' : n;
+
+  // downloads button
+  const dls = s.downloads || [];
+  const dlb = $('dlbtn');
+  dlb.hidden = dls.length === 0;
+  const running = dls.filter((d) => d.state === 'in_progress');
+  let ring = '';
+  if (running.length) {
+    const tot = running.reduce((a, d) => a + (d.total || 0), 0), rec = running.reduce((a, d) => a + (d.received || 0), 0);
+    const p = tot ? rec / tot : 0.25;
+    const c = 2 * Math.PI * 11;
+    ring = `<svg class="ring" width="24" height="24" viewBox="0 0 24 24" style="transform:rotate(-90deg)"><circle cx="12" cy="12" r="11" fill="none" stroke="var(--divider)" stroke-width="2"/><circle cx="12" cy="12" r="11" fill="none" stroke="var(--primary)" stroke-width="2" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}"/></svg>`;
+  }
+  dlb.innerHTML = I.download + ring;
+  dlb.classList.toggle('on', running.length > 0);
+
+  // bookmarks bar
+  const mode = s.settings.bookmarksBar;
+  const showBar = mode === 'always' || (mode === 'ntp' && tab.newtab);
+  const bar = $('bmbar');
+  bar.hidden = !showBar;
+  if (showBar) {
+    const items = s.bookmarksBar || [];
+    const html = items.length
+      ? items.map((b) => `<button class="bm" data-id="${b.id}" data-url="${esc(b.url)}" title="${esc(b.title)}\n${esc(b.url)}">${imgTag(favFor(b))}<span>${esc(b.title || b.url)}</span></button>`).join('')
+      : `<span class="empty">${esc(t('bmEmpty'))}</span>`;
+    if (bar._html !== html) { bar.innerHTML = html; bar._html = html; }
+  }
+
+  if (isOpen('shields')) renderShields();
+  if (isOpen('downloads')) renderDownloads();
+  if (isOpen('menu')) renderMenu();
+  if (!$('findbar').hidden) renderFindCount();
+  document.body.classList.toggle('fs', !!s.fullscreen);
+  syncRegion();
+}
+
+function renderDisplay(tab) {
+  const d = $('addr-display');
+  const addr = $('addr');
+  const url = tab.display || '';
+  if (!url || tab.internal) {
+    d.className = url ? '' : 'empty';
+    d.innerHTML = url ? `<span class="host">${esc(url)}</span>` : '';
+    addr.classList.toggle('has-display', !!url);
+    return;
+  }
+  let html = esc(url);
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'https:' || u.protocol === 'http:') {
+      const rest = url.slice(url.indexOf(u.host) + u.host.length);
+      const scheme = u.protocol === 'http:' ? `<span class="scheme">http://</span>` : '';
+      const restShown = rest === '/' ? '' : rest;
+      // like Chromium/Brave: hide https:// and a leading www. in the steady state
+      const host = u.host.replace(/^www\./, '');
+      html = `${scheme}<span class="host">${esc(host)}</span><span class="rest">${esc(restShown)}</span>`;
+    }
+  } catch (e) {}
+  d.className = '';
+  d.innerHTML = html;
+  addr.classList.add('has-display');
+}
+
+function renderTabs() {
+  const box = $('tabs');
+  const ids = new Set(state.tabs.map((x) => x.id));
+  for (const [id, el] of tabEls) if (!ids.has(id)) { el.remove(); tabEls.delete(id); }
+  const narrow = state.tabs.length > 0 && (box.parentElement.clientWidth - 260) / state.tabs.length < 70;
+  state.tabs.forEach((tb, i) => {
+    let el = tabEls.get(tb.id);
+    if (!el) { el = makeTab(tb.id); tabEls.set(tb.id, el); }
+    if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+    el.classList.toggle('active', tb.id === state.active);
+    el.classList.toggle('narrow', narrow);
+    const title = tb.title || tb.display || (tb.url && tb.url.startsWith('http://brs.newtab') ? t('newTab') : tb.url) || t('newTab');
+    el._title = title; el._host = tb.internal ? 'BraveRust' : (() => { try { return new URL(tb.url).host; } catch (e) { return ''; } })();
+    const titleEl = el.querySelector('.title');
+    titleEl.textContent = title;
+    titleEl.dir = /[֐-ࣿיִ-ﻼ]/.test(title) ? 'rtl' : 'ltr';
+    const fav = el.querySelector('.fav');
+    const favHtml = tb.loading ? '<span class="spin"></span>' : imgTag(favFor(tb));
+    if (fav._html !== favHtml) { fav.innerHTML = favHtml; fav._html = favHtml; }
+    const au = el.querySelector('.audio');
+    au.hidden = !(tb.audible || tb.muted);
+    au.innerHTML = tb.muted ? I.speakerOff : I.speaker;
+    au.title = tb.muted ? t('unmute') : t('mute');
+  });
+}
+
+function makeTab(id) {
+  const el = document.createElement('div');
+  el.className = 'tab';
+  el.innerHTML = `<span class="fav"></span><span class="title"></span><button class="audio" hidden></button><button class="close" title="${esc(t('closeTab'))} (Ctrl+W)">${I.close}</button>`;
+  el.querySelector('.close').addEventListener('click', (e) => { e.stopPropagation(); send('closetab', { id }); });
+  el.querySelector('.audio').addEventListener('click', (e) => { e.stopPropagation(); send('mutetab', { id }); });
+  el.addEventListener('mousedown', (e) => {
+    if (e.button === 1) { e.preventDefault(); send('closetab', { id }); return; }
+    if (e.button !== 0 || e.target.closest('.close,.audio')) return;
+    closePanels();
+    if (id !== state.active) send('switch', { id });
+    startTabDrag(e, el, id);
+  });
+  el.addEventListener('contextmenu', (e) => { e.preventDefault(); openTabMenu(id, e.clientX, e.clientY); });
+  el.addEventListener('mouseenter', () => showHoverCard(el));
+  el.addEventListener('mouseleave', hideHoverCard);
+  return el;
+}
+
+// tab drag-reordering
+function startTabDrag(e, el, id) {
+  const startX = e.clientX;
+  let dragging = false;
+  const rtl = document.dir === 'rtl';
+  const move = (ev) => {
+    const dx = ev.clientX - startX;
+    if (!dragging && Math.abs(dx) > 6) { dragging = true; el.classList.add('dragging'); hideHoverCard(); }
+    if (dragging) el.style.transform = `translateX(${dx}px)`;
+  };
+  const up = (ev) => {
+    document.removeEventListener('mousemove', move);
+    document.removeEventListener('mouseup', up);
+    if (!dragging) return;
+    el.classList.remove('dragging');
+    el.style.transform = '';
+    const others = [...$('tabs').children].filter((c) => c !== el);
+    let index = 0;
+    for (const o of others) {
+      const r = o.getBoundingClientRect();
+      const mid = r.left + r.width / 2;
+      if (rtl ? ev.clientX < mid : ev.clientX > mid) index++;
+    }
+    send('movetab', { id, index });
+  };
+  document.addEventListener('mousemove', move);
+  document.addEventListener('mouseup', up);
+}
+
+// hover cards
+let hoverTimer = null;
+function showHoverCard(el) {
+  if (!state.settings.tabHoverCards) return;
+  clearTimeout(hoverTimer);
+  hoverTimer = setTimeout(() => {
+    const c = $('hovercard');
+    c.querySelector('.t').textContent = el._title || '';
+    c.querySelector('.h').textContent = el._host || '';
+    const r = el.getBoundingClientRect();
+    c.hidden = false;
+    const w = c.offsetWidth;
+    let x = document.dir === 'rtl' ? r.right - w : r.left;
+    x = Math.max(4, Math.min(x, innerWidth - w - 4));
+    c.style.left = x + 'px'; c.style.top = (r.bottom + 4) + 'px';
+    syncRegion();
+  }, 450);
+}
+function hideHoverCard() { clearTimeout(hoverTimer); if (!$('hovercard').hidden) { $('hovercard').hidden = true; syncRegion(); } }
+
+// ------------------------------------------------ panels
+const PANELS = ['menu', 'tabmenu', 'bmmenu', 'shields', 'downloads', 'bmbubble', 'pageinfo', 'tabsearchpanel'];
+const isOpen = (id) => !$(id).hidden;
+function closePanels(includeFind) {
+  let changed = false;
+  for (const p of PANELS) if (!$(p).hidden) { $(p).hidden = true; changed = true; }
+  if (!$('suggest').hidden) { closeSuggest(); changed = true; }
+  hideHoverCard();
+  document.querySelectorAll('.tb.on-open').forEach((b) => b.classList.remove('on-open'));
+  if (changed) syncRegion();
+}
+// position a panel under an anchor, aligned to the anchor's inline-end edge
+function place(panel, anchor, align) {
+  panel.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const w = panel.offsetWidth;
+  const rtl = document.dir === 'rtl';
+  let x;
+  if (align === 'start') x = rtl ? r.right - w : r.left;
+  else x = rtl ? r.left : r.right - w;
+  x = Math.max(4, Math.min(x, innerWidth - w - 4));
+  panel.style.left = x + 'px';
+  panel.style.top = (r.bottom + 4) + 'px';
+  const maxH = innerHeight - r.bottom - 12;
+  panel.style.maxHeight = maxH + 'px';
+  panel.style.overflowY = 'auto';
+  syncRegion();
+}
+function toggle(id, fn) {
+  const was = isOpen(id);
+  closePanels();
+  if (!was) fn();
+}
+
+// main menu
+function renderMenu() {
+  const tab = state.tab || {};
+  const zoom = tab.zoom || 100;
+  const item = (cmd, icon, label, key, extra) => `<div class="mi${extra || ''}" data-cmd="${cmd}"><span class="ic">${icon || ''}</span><span class="label">${esc(label)}</span><span class="key">${key || ''}</span></div>`;
+  $('menu').innerHTML =
+    item('newtab', I.tab, t('newTab'), 'Ctrl+T') +
+    item('newwindow', I.window, t('newWindow'), 'Ctrl+N') +
+    item('newprivate', I.mask, t('newPrivate'), 'Ctrl+Shift+N') +
+    '<div class="msep"></div>' +
+    item('history', I.history, t('history'), 'Ctrl+H') +
+    item('bookmarks', I.star, t('bookmarkManager'), 'Ctrl+Shift+O') +
+    item('togglebookmarksbar', state.settings.bookmarksBar === 'always' ? sv('<path d="M5 10.5l3.2 3.2L15 7"/>', 16) : '', t('showBar'), 'Ctrl+Shift+B') +
+    item('downloads', I.download.replace('width="18" height="18"', 'width="16" height="16"'), t('downloads'), 'Ctrl+J') +
+    '<div class="msep"></div>' +
+    `<div class="zoomrow"><span class="label">${esc(t('zoom'))}</span><button class="zb" data-cmd="zoomout">${I.minus}</button><span class="zv">${zoom}%</span><button class="zb" data-cmd="zoomin">${I.plusSm}</button><button class="zb" data-cmd="fullscreen" title="${esc(t('fullscreen'))} (F11)">${I.fullscreen}</button></div>` +
+    '<div class="msep"></div>' +
+    item('print', I.printer, t('print'), 'Ctrl+P', tab.web ? '' : ' disabled') +
+    item('find', I.search, t('find'), 'Ctrl+F') +
+    item('devtools', I.code, t('devtools'), 'Ctrl+Shift+I') +
+    '<div class="msep"></div>' +
+    item('reopentab', I.history, t('reopen'), 'Ctrl+Shift+T', state.closedTabs ? '' : ' disabled') +
+    item('cleardata', I.trash, t('clearData'), 'Ctrl+Shift+Del') +
+    item('updatelists', I.reload.replace('width="18" height="18"', 'width="16" height="16"'), t('updateLists'), '', state.engine.loading ? ' disabled' : '') +
+    item('settings', I.gear, t('settings'), '') +
+    item('about', I.info, t('about'), '') +
+    '<div class="msep"></div>' +
+    item('exit', I.exit, t('exit'), '');
+}
+function openMenu() {
+  const m = $('menu');
+  renderMenu();
+  place(m, $('menubtn'), 'end');
+}
+$('menu').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-cmd]');
+  if (!el) return;
+  const cmd = el.dataset.cmd;
+  if (cmd === 'about') { send('open', { url: 'brave://settings/about' }); closePanels(); return; }
+  if (cmd === 'zoomin' || cmd === 'zoomout') { send(cmd); return; }
+  closePanels();
+  send(cmd);
+});
+
+// tab context menu
+function openTabMenu(id, x, y) {
+  closePanels();
+  const tb = state.tabs.find((v) => v.id === id) || {};
+  const item = (cmd, label, key, dis) => `<div class="mi${dis ? ' disabled' : ''}" data-cmd="${cmd}"><span class="label">${esc(label)}</span><span class="key">${key || ''}</span></div>`;
+  const m = $('tabmenu');
+  m.innerHTML = item('newtabright', t('newTabRight')) + '<div class="msep"></div>' +
+    item('reloadtab', t('reload'), 'Ctrl+R') + item('duplicate', t('duplicate')) +
+    item('mutetab', tb.muted ? t('unmute') : t('mute')) + '<div class="msep"></div>' +
+    item('closetab', t('closeTab'), 'Ctrl+W') + item('closeothers', t('closeOthers'), '', state.tabs.length < 2) +
+    item('closeright', t('closeRight')) + '<div class="msep"></div>' +
+    item('reopentab', t('reopen'), 'Ctrl+Shift+T', !state.closedTabs);
+  m.dataset.id = id;
+  m.hidden = false;
+  const w = m.offsetWidth;
+  m.style.left = Math.max(4, Math.min(document.dir === 'rtl' ? x - w : x, innerWidth - w - 4)) + 'px';
+  m.style.top = y + 'px';
+  syncRegion();
+}
+$('tabmenu').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-cmd]');
+  if (!el) return;
+  const id = Number($('tabmenu').dataset.id);
+  closePanels();
+  send(el.dataset.cmd, { id });
+});
+
+// bookmarks bar
+$('bmbar').addEventListener('click', (e) => {
+  const b = e.target.closest('.bm');
+  if (b) send('navigate', { url: b.dataset.url, disposition: e.ctrlKey ? 'background' : 'current' });
+});
+$('bmbar').addEventListener('auxclick', (e) => {
+  const b = e.target.closest('.bm');
+  if (b && e.button === 1) send('navigate', { url: b.dataset.url, disposition: 'background' });
+});
+$('bmbar').addEventListener('contextmenu', (e) => {
+  const b = e.target.closest('.bm');
+  if (!b) return;
+  e.preventDefault();
+  closePanels();
+  const m = $('bmmenu');
+  m.innerHTML = `<div class="mi" data-cmd="open"><span class="label">${esc(t('bmOpenNew'))}</span></div><div class="mi" data-cmd="manager"><span class="label">${esc(t('bookmarkManager'))}</span></div><div class="msep"></div><div class="mi" data-cmd="delete"><span class="label">${esc(t('bmDelete'))}</span></div>`;
+  m.dataset.id = b.dataset.id; m.dataset.url = b.dataset.url;
+  m.hidden = false;
+  const w = m.offsetWidth;
+  m.style.left = Math.max(4, Math.min(document.dir === 'rtl' ? e.clientX - w : e.clientX, innerWidth - w - 4)) + 'px';
+  m.style.top = e.clientY + 'px';
+  syncRegion();
+});
+$('bmmenu').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-cmd]');
+  if (!el) return;
+  const m = $('bmmenu');
+  closePanels();
+  if (el.dataset.cmd === 'open') send('navigate', { url: m.dataset.url, disposition: 'newtab' });
+  if (el.dataset.cmd === 'manager') send('bookmarks');
+  if (el.dataset.cmd === 'delete') send('bookmark.remove', { id: Number(m.dataset.id) });
+});
+
+// Shields panel
+let shAdvanced = false, shList = false;
+function renderShields() {
+  const tab = state.tab || {};
+  const p = $('shields');
+  if (!tab.web) {
+    p.innerHTML = `<div class="sh-main off"><span class="lion">${I.lionBig}</span><div class="txt"><div class="st">${esc(t('shields'))}</div><div class="sub">${esc(t('shieldsNA'))}</div></div></div>` +
+      `<div class="sh-foot" data-act="global">${I.gear}<span>${esc(t('globalShields'))}</span></div>`;
+    return;
+  }
+  const sh = tab.shields || {};
+  const on = !!sh.shields;
+  const opt = (v, label, cur) => `<option value="${v}"${cur === v ? ' selected' : ''}>${esc(label)}</option>`;
+  let html = `<div class="sh-head">${imgTag(favFor(tab))}<div class="host">${esc(tab.host)}</div></div>` +
+    `<div class="sh-main${on ? '' : ' off'}"><span class="lion">${I.lionBig}</span><div class="txt"><div class="st">${esc(on ? t('shieldsUp') : t('shieldsDown'))}</div><div class="sub">${esc(on ? t('shieldsUpSub') : t('shieldsDownSub'))}</div></div>` +
+    `<label class="sw"><input type="checkbox" data-key="shields"${on ? ' checked' : ''}><span></span></label></div>`;
+  if (on) {
+    html += `<div class="sh-count" data-act="list"><span class="n">${tab.blocked || 0}</span><span class="l">${esc(t('blockedItems'))}</span>${I.chevron}</div>`;
+    if (shList) html += `<div class="sh-list">${(tab.blockedList || []).map((u) => `<div title="${esc(u)}">${esc(u)}</div>`).join('') || '—'}</div>`;
+    html += `<div class="sh-adv-h${shAdvanced ? ' open' : ''}" data-act="adv"><span class="label">${esc(t('advanced'))}</span>${I.chevron}</div>`;
+    if (shAdvanced) {
+      html += `<div class="sh-row"><span class="label">${esc(t('adsBlocking'))}</span><select data-key="ads">${opt('aggressive', t('aggressive'), sh.ads)}${opt('standard', t('standard'), sh.ads)}${opt('allow', t('allowAll'), sh.ads)}</select></div>` +
+        `<div class="sh-row"><span class="label">${esc(t('https'))}</span><select data-key="https">${opt('strict', t('strict'), sh.https)}${opt('standard', t('standard'), sh.https)}${opt('disabled', t('disabled'), sh.https)}</select></div>` +
+        `<div class="sh-row"><span class="label">${esc(t('scripts'))}</span><label class="sw small"><input type="checkbox" data-key="scripts"${sh.scripts ? ' checked' : ''}><span></span></label></div>` +
+        `<div class="sh-row" style="padding-bottom:12px"><span class="label">${esc(t('fingerprinting'))}</span><label class="sw small"><input type="checkbox" data-key="fingerprinting"${sh.fingerprinting !== 'off' ? ' checked' : ''}><span></span></label></div>`;
+    }
+  }
+  const eng = state.engine || {};
+  html += `<div class="sh-note">${esc(eng.ready && !eng.loading ? t('lists', { n: (eng.rules || 0).toLocaleString(L) }) : t('listsLoading'))}</div>`;
+  html += `<div class="sh-foot" data-act="global">${I.gear}<span>${esc(t('globalShields'))}</span></div>`;
+  p.innerHTML = html;
+}
+$('shields').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-act]');
+  if (!a) return;
+  if (a.dataset.act === 'adv') { shAdvanced = !shAdvanced; renderShields(); syncRegion(); }
+  if (a.dataset.act === 'list') { shList = !shList; renderShields(); syncRegion(); }
+  if (a.dataset.act === 'global') { closePanels(); send('shieldsettings'); }
+});
+$('shields').addEventListener('change', (e) => {
+  const el = e.target;
+  const key = el.dataset.key;
+  if (!key) return;
+  let value = el.type === 'checkbox' ? el.checked : el.value;
+  if (key === 'fingerprinting') value = el.checked ? 'standard' : 'off';
+  send('shields.set', { key, value });
+});
+
+// downloads bubble
+function dlStatus(d) {
+  if (d.state === 'in_progress') {
+    return d.total ? `${bytes(d.received)} ${t('of')} ${bytes(d.total)}` : bytes(d.received);
+  }
+  return { completed: t('completed') + ' • ' + bytes(d.total || d.received), cancelled: t('cancelled'), interrupted: t('failed'), paused: t('paused') }[d.state] || d.state;
+}
+function bytes(n) {
+  const u = L === 'ar' ? ['بايت', 'ك.ب', 'م.ب', 'ج.ب'] : ['B', 'KB', 'MB', 'GB'];
+  let i = 0; n = Number(n) || 0;
+  while (n >= 1024 && i < 3) { n /= 1024; i++; }
+  return n.toLocaleString(L, { maximumFractionDigits: i ? 1 : 0 }) + ' ' + u[i];
+}
+function renderDownloads() {
+  const items = state.downloads || [];
+  let html = `<h3>${esc(t('recentDownloads'))}</h3>`;
+  if (!items.length) html += `<div class="dl-empty">${esc(t('noDownloads'))}</div>`;
+  for (const d of items) {
+    const pct = d.total ? Math.round(d.received / d.total * 100) : 30;
+    let acts = '';
+    if (d.state === 'in_progress') acts = `<button class="act" data-a="pause" data-id="${d.id}" title="${esc(t('pause'))}">${sv('<path d="M7.5 5v10M12.5 5v10"/>', 16)}</button><button class="act" data-a="cancel" data-id="${d.id}" title="${esc(t('cancel'))}">${I.closeBig.replace('width="18" height="18"', 'width="16" height="16"')}</button>`;
+    else if (d.state === 'paused') acts = `<button class="act" data-a="resume" data-id="${d.id}" title="${esc(t('resume'))}">${sv('<path d="M7 5l8 5-8 5z"/>', 16)}</button>`;
+    else if (d.state === 'completed') acts = `<button class="act" data-a="show" data-id="${d.id}" title="${esc(t('showFolder'))}">${I.folder}</button>`;
+    html += `<div class="dl" data-open="${d.state === 'completed' ? d.id : ''}"><span class="fi">${I.file}</span><div class="info"><div class="name" title="${esc(d.file)}">${esc(d.file)}</div><div class="st">${esc(dlStatus(d))}</div>${d.state === 'in_progress' ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>${acts}</div>`;
+  }
+  html += `<div class="dl-foot" data-a="all">${esc(t('allDownloads'))}</div>`;
+  $('downloads').innerHTML = html;
+}
+$('downloads').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-a]');
+  if (a) {
+    if (a.dataset.a === 'all') { closePanels(); send('downloads'); return; }
+    send('download.action', { id: Number(a.dataset.id), action: a.dataset.a });
+    return;
+  }
+  const row = e.target.closest('.dl');
+  if (row && row.dataset.open) send('download.action', { id: Number(row.dataset.open), action: 'open' });
+});
+
+// bookmark bubble
+function openBookmarkBubble() {
+  const tab = state.tab || {};
+  const b = tab.bookmark;
+  if (!b) return;
+  closePanels();
+  const p = $('bmbubble');
+  p.innerHTML = `<h3>${esc(t('bookmarkAdded'))}</h3>` +
+    `<div class="fld"><label>${esc(t('name'))}</label><input id="bmname" value="${esc(b.title)}"></div>` +
+    `<div class="fld"><label>${esc(t('folder'))}</label><select id="bmfolder"><option value="bar"${b.folder === 'bar' ? ' selected' : ''}>${esc(t('barFolder'))}</option><option value="other"${b.folder === 'other' ? ' selected' : ''}>${esc(t('otherFolder'))}</option></select></div>` +
+    `<div class="acts"><button class="pbtn" id="bmremove">${esc(t('remove'))}</button><button class="pbtn primary" id="bmdone">${esc(t('done'))}</button></div>`;
+  place(p, $('bookmarkbtn'), 'start');
+  const name = $('bmname');
+  name.focus(); name.select();
+  const save = () => send('bookmark.update', { id: b.id, title: name.value, folder: $('bmfolder').value });
+  $('bmdone').onclick = () => { save(); closePanels(); };
+  $('bmremove').onclick = () => { send('bookmark.remove', { id: b.id }); closePanels(); };
+  name.onkeydown = (e) => { if (e.key === 'Enter') { save(); closePanels(); } if (e.key === 'Escape') closePanels(); };
+}
+
+// page info
+function openPageInfo() {
+  const tab = state.tab || {};
+  const p = $('pageinfo');
+  let html;
+  if (tab.internal || tab.newtab) html = `<div class="pi-row"><span class="ic">${I.shieldSmall}</span><span>${esc(t('internalPage'))}</span></div>`;
+  else if (!tab.web) return;
+  else {
+    html = `<h3 style="direction:ltr;text-align:start">${esc(tab.host)}</h3>` +
+      `<div class="pi-row"><span class="ic">${tab.secure ? I.lock : I.warn}</span><div><div>${esc(tab.secure ? t('secure') : t('insecure'))}</div><div style="color:var(--text-2);font-size:12px">${esc(tab.secure ? t('secureSub') : t('insecureSub'))}</div></div></div>` +
+      `<div class="pi-row"><span class="ic" style="color:var(--brave)">${I.shieldSmall}</span><span>${esc(tab.shields && tab.shields.shields ? t('shieldsUp') : t('shieldsDown'))}</span></div>` +
+      `<div class="pi-row link" id="pisettings"><span class="ic">${I.gear}</span><span>${esc(t('siteSettings'))}</span></div>`;
+  }
+  p.innerHTML = html;
+  place(p, $('siteinfo'), 'start');
+  const ps = $('pisettings');
+  if (ps) ps.onclick = () => { closePanels(); send('shieldsettings'); };
+}
+
+// tab search
+function openTabSearch() {
+  const p = $('tabsearchpanel');
+  p.innerHTML = `<input id="tsq" placeholder="${esc(t('searchTabs'))}"><div class="ts-h">${esc(t('openTabs'))}</div><div id="tslist"></div>`;
+  place(p, $('tabsearch'), 'end');
+  const q = $('tsq');
+  const draw = () => {
+    const s = q.value.toLowerCase();
+    const items = state.tabs.filter((x) => !s || (x.title || '').toLowerCase().includes(s) || (x.url || '').toLowerCase().includes(s));
+    $('tslist').innerHTML = items.map((x) => `<div class="ts" data-id="${x.id}">${imgTag(favFor(x))}<div class="tt"><div>${esc(x.title || x.display || t('newTab'))}</div><div class="h">${esc(x.display || '')}</div></div><button class="tb" data-close="${x.id}" style="width:24px;height:24px">${I.close}</button></div>`).join('') || `<div class="ts-h">${esc(t('noResults'))}</div>`;
+    syncRegion();
+  };
+  q.oninput = draw;
+  q.onkeydown = (e) => { if (e.key === 'Escape') closePanels(); if (e.key === 'Enter') { const f = $('tslist').querySelector('.ts'); if (f) { send('switch', { id: Number(f.dataset.id) }); closePanels(); } } };
+  draw();
+  q.focus();
+}
+$('tabsearchpanel').addEventListener('click', (e) => {
+  const c = e.target.closest('[data-close]');
+  if (c) { send('closetab', { id: Number(c.dataset.close) }); setTimeout(() => { if (isOpen('tabsearchpanel')) $('tsq').dispatchEvent(new Event('input')); }, 80); return; }
+  const r = e.target.closest('.ts');
+  if (r) { send('switch', { id: Number(r.dataset.id) }); closePanels(); }
+});
+
+// ------------------------------------------------ omnibox + suggestions
+const addr = $('addr');
+let sugg = { q: '', local: [], remote: [], rows: [], sel: 0 };
+let suggTimer = null;
+addr.addEventListener('focus', () => {
+  editing = true;
+  $('omnibox').classList.add('focused');
+  setTimeout(() => addr.select(), 0);
+});
+addr.addEventListener('blur', () => {
+  setTimeout(() => {
+    if (document.activeElement === addr) return;
+    editing = false;
+    $('omnibox').classList.remove('focused');
+    closeSuggest();
+    addr.value = (state.tab && state.tab.display) || '';
+    renderDisplay(state.tab || {});
+  }, 120);
+});
+addr.addEventListener('input', () => {
+  clearTimeout(suggTimer);
+  const q = addr.value;
+  if (!q.trim()) { closeSuggest(); return; }
+  sugg.q = q; sugg.sel = 0;
+  buildSuggest();
+  suggTimer = setTimeout(() => send('suggest', { q }), 70);
+});
+addr.addEventListener('keydown', (e) => {
+  const open = !$('suggest').hidden;
+  if (e.key === 'Enter') {
+    const row = open ? sugg.rows[sugg.sel] : null;
+    go(row ? row.go : addr.value, e.altKey ? 'newtab' : 'current');
+    e.preventDefault();
+  } else if (e.key === 'Escape') {
+    if (open) { closeSuggest(); addr.value = sugg.q; }
+    else { addr.value = (state.tab && state.tab.display) || ''; addr.blur(); send('focuscontent'); }
+  } else if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    e.preventDefault();
+    const n = sugg.rows.length;
+    sugg.sel = (sugg.sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+    const row = sugg.rows[sugg.sel];
+    addr.value = row.fill;
+    drawSuggest();
+  }
+});
+function go(text, disposition) {
+  closeSuggest();
+  editing = false;
+  addr.blur();
+  send('navigate', { url: text, disposition });
+}
+function looksLikeUrl(s) {
+  s = s.trim();
+  return /^(https?|file|brave|chrome|about):/i.test(s) || (!/\s/.test(s) && /^[^\s/]+\.[a-z0-9-]{2,}(\/|:|$)/i.test(s)) || /^localhost(:|\/|$)/i.test(s);
+}
+function buildSuggest() {
+  const q = sugg.q.trim();
+  if (!q) { closeSuggest(); return; }
+  const eng = state.settings.engine || 'Brave Search';
+  const rows = [];
+  if (looksLikeUrl(q)) rows.push({ kind: 'url', title: q, url: q, go: q, fill: q });
+  else rows.push({ kind: 'search', title: q, hint: t('searchWith', { e: eng }), go: q, fill: q });
+  const seen = new Set([q.toLowerCase()]);
+  for (const s of (sugg.remote || []).slice(0, 5)) {
+    if (seen.has(s.toLowerCase())) continue;
+    seen.add(s.toLowerCase());
+    rows.push({ kind: 'search', title: s, go: s, fill: s });
+  }
+  for (const l of (sugg.local || []).slice(0, 5)) {
+    rows.push({ kind: l.kind, title: l.title || l.url, url: l.url, favicon: l.favicon, go: l.url, fill: l.url });
+  }
+  if (looksLikeUrl(q) && !rows.some((r) => r.kind === 'search')) rows.push({ kind: 'search', title: q, hint: t('searchWith', { e: eng }), go: '?' + q, fill: q });
+  sugg.rows = rows;
+  if (sugg.sel >= rows.length) sugg.sel = 0;
+  drawSuggest();
+}
+function drawSuggest() {
+  const p = $('suggest');
+  p.innerHTML = sugg.rows.map((r, i) => {
+    let icon = I.search;
+    if (r.kind === 'url') icon = I.globe;
+    if (r.kind === 'history') icon = r.favicon ? imgTag(r.favicon) : I.clock;
+    if (r.kind === 'bookmark') icon = I.star;
+    const body = r.url && r.kind !== 'url'
+      ? `<span class="t">${esc(r.title)}</span><span class="dash">—</span><span class="u">${esc(r.url.replace(/^https?:\/\//, ''))}</span>`
+      : `<span class="t">${esc(r.title)}</span>${r.hint ? `<span class="dash">—</span><span class="hint" style="margin:0">${esc(r.hint)}</span>` : ''}`;
+    return `<div class="sg${i === sugg.sel ? ' sel' : ''}" data-i="${i}"><span class="ic">${icon}</span>${body}</div>`;
+  }).join('');
+  const ob = $('omnibox').getBoundingClientRect();
+  p.hidden = false;
+  p.style.left = ob.left + 'px';
+  p.style.width = ob.width + 'px';
+  p.style.top = (ob.bottom - 1) + 'px';
+  $('omnibox').classList.add('open');
+  syncRegion();
+}
+function closeSuggest() {
+  if ($('suggest').hidden) return;
+  $('suggest').hidden = true;
+  $('omnibox').classList.remove('open');
+  syncRegion();
+}
+$('suggest').addEventListener('mousedown', (e) => {
+  e.preventDefault();
+  const r = e.target.closest('.sg');
+  if (!r) return;
+  const row = sugg.rows[Number(r.dataset.i)];
+  go(row.go, e.button === 1 ? 'background' : 'current');
+});
+
+// ------------------------------------------------ find bar
+function openFind() {
+  closePanels();
+  const f = $('findbar');
+  f.hidden = false;
+  const tb = $('toolbar').getBoundingClientRect();
+  const w = f.offsetWidth;
+  const x = document.dir === 'rtl' ? 16 : innerWidth - w - 16;
+  f.style.left = x + 'px';
+  f.style.top = ($('top').offsetHeight) + 'px';
+  const inp = $('findinput');
+  inp.focus(); inp.select();
+  if (inp.value) send('findtext', { text: inp.value });
+  renderFindCount();
+  syncRegion();
+}
+function renderFindCount() {
+  const tab = state.tab || {};
+  const f = tab.find;
+  const inp = $('findinput');
+  $('findcount').textContent = inp.value ? (f ? `${f.count ? f.active : 0}/${f.count}` : '') : '';
+  $('findcount').style.color = inp.value && f && f.count === 0 ? 'var(--danger)' : '';
+}
+let findTimer = null;
+$('findinput').addEventListener('input', () => {
+  clearTimeout(findTimer);
+  findTimer = setTimeout(() => send('findtext', { text: $('findinput').value }), 60);
+});
+$('findinput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { send(e.shiftKey ? 'findprev' : 'findnext'); e.preventDefault(); }
+  if (e.key === 'Escape') closeFind();
+});
+function closeFind() { $('findbar').hidden = true; send('findclose'); syncRegion(); }
+$('findprev').onclick = () => send('findprev');
+$('findnext').onclick = () => send('findnext');
+$('findclose').onclick = closeFind;
+$('findinput').placeholder = t('find').replace('...', '');
+
+// ------------------------------------------------ toolbar actions
+$('back').onclick = () => send('back');
+$('forward').onclick = () => send('forward');
+$('reload').onclick = () => send(state.tab && state.tab.loading ? 'stop' : 'reload');
+$('home').onclick = () => send('home');
+$('newtab').onclick = () => send('newtab');
+$('menubtn').onclick = () => toggle('menu', openMenu);
+$('shieldsbtn').onclick = () => toggle('shields', () => { renderShields(); place($('shields'), $('shieldsbtn'), 'end'); });
+$('dlbtn').onclick = () => toggle('downloads', () => { renderDownloads(); place($('downloads'), $('dlbtn'), 'end'); });
+$('siteinfo').onclick = () => toggle('pageinfo', openPageInfo);
+$('tabsearch').onclick = () => toggle('tabsearchpanel', openTabSearch);
+$('zoombtn').onclick = () => send('zoomreset');
+$('bookmarkbtn').onclick = () => {
+  if (state.tab && state.tab.bookmark) toggle('bmbubble', openBookmarkBubble);
+  else send('bookmark');
+};
+$('wmin').onclick = () => send('win.min');
+$('wmax').onclick = () => send('win.max');
+$('wclose').onclick = () => send('win.close');
+
+// Window dragging from empty tab-strip space (double-click maximizes).
+let lastDown = 0;
+const dragTargets = (el) => el.id === 'drag' || el.id === 'strip' || el.id === 'tabs';
+document.getElementById('strip').addEventListener('mousedown', (e) => {
+  if (e.button !== 0 || !dragTargets(e.target)) return;
+  closePanels();
+  const now = Date.now();
+  if (now - lastDown < 400) { lastDown = 0; send('win.max'); return; }
+  lastDown = now;
+  send('win.drag');
+});
+$('drag').addEventListener('dblclick', () => send('win.max'));
+
+// Clicking empty toolbar space closes panels.
+document.addEventListener('mousedown', (e) => {
+  if (!e.target.closest('.floating') && !e.target.closest('#menubtn,#shieldsbtn,#dlbtn,#siteinfo,#tabsearch,#bookmarkbtn,#addr')) closePanels();
+});
+document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input')) e.preventDefault(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && PANELS.some(isOpen)) { closePanels(); e.preventDefault(); }
+  // keyboard navigation inside menus
+  const m = PANELS.map($).find((p) => !p.hidden && p.classList.contains('menu'));
+  if (m && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter')) {
+    const items = [...m.querySelectorAll('.mi:not(.disabled)')];
+    let i = items.findIndex((x) => x.classList.contains('sel'));
+    if (e.key === 'Enter') { if (i >= 0) items[i].click(); return; }
+    if (i >= 0) items[i].classList.remove('sel');
+    i = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+    items[i].classList.add('sel');
+    e.preventDefault();
+  }
+});
+window.addEventListener('resize', () => { closePanels(); render(); });
+
+// ------------------------------------------------ window region (what part of this webview is visible)
+let regionQueued = false, lastRegion = '';
+function syncRegion() {
+  if (regionQueued) return;
+  regionQueued = true;
+  requestAnimationFrame(() => {
+    regionQueued = false;
+    const top = $('top').offsetHeight;
+    const rects = [];
+    document.querySelectorAll('.floating').forEach((el) => {
+      if (el.hidden) return;
+      const r = el.getBoundingClientRect();
+      if (r.width && r.height) rects.push([r.left, r.top, r.width, r.height, el.id === 'suggest' || el.id === 'findbar' ? 0 : 8]);
+    });
+    const key = JSON.stringify([top, rects]);
+    if (key === lastRegion) return;
+    lastRegion = key;
+    send('region', { top, rects });
+  });
+}
+
+// ------------------------------------------------ API used by Rust
+window.ui = {
+  update(s) { state = s; render(); },
+  focusAddress(prefix) {
+    addr.focus();
+    if (prefix) { addr.value = ''; }
+    addr.select();
+  },
+  closePanels(all) { closePanels(); if (all && !$('findbar').hidden) { $('findbar').hidden = true; syncRegion(); } },
+  openMenu() { closePanels(); openMenu(); },
+  openFind,
+  findResult() { renderFindCount(); },
+  openBookmarkBubble,
+  suggestions(q, local, remote) {
+    if (q !== addr.value || !editing) return;
+    if (local) sugg.local = local;
+    if (remote) sugg.remote = remote;
+    if (!local && !remote) { sugg.local = []; sugg.remote = []; }
+    buildSuggest();
+  },
+  downloadStarted() {
+    if (!$('dlbtn').hidden && !isOpen('downloads')) {
+      closePanels(); renderDownloads(); place($('downloads'), $('dlbtn'), 'end');
+      setTimeout(() => { if (isOpen('downloads')) closePanels(); }, 4000);
+    }
+  },
+  toast(msg) {
+    const el = $('toast'); el.textContent = msg; el.hidden = false;
+    el.style.left = (innerWidth - el.offsetWidth) / 2 + 'px'; el.style.top = ($('top').offsetHeight + 8) + 'px';
+    syncRegion();
+    clearTimeout(el._h); el._h = setTimeout(() => { el.hidden = true; syncRegion(); }, 2200);
+  },
+};
+syncRegion();
+send('ready');
+})();
+</script>
+</body>
+</html>

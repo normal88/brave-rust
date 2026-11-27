@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="{{LANG}}" dir="{{DIR}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>التنزيلات</title>
+<link rel="stylesheet" href="http://brs.ui/common.css">
+<script>window.__BRS_BOOT__ = {{BOOT}};</script>
+<script src="http://brs.ui/api.js"></script>
+<style>
+  [hidden] { display: none !important; }
+  /* ---------- app bar ---------- */
+  .appbar {
+    position: sticky; top: 0; z-index: 20; height: 64px; display: grid;
+    grid-template-columns: 240px 1fr 240px; align-items: center; gap: 16px; padding: 0 20px;
+    background: var(--bg); transition: box-shadow .15s;
+  }
+  .appbar.scrolled { box-shadow: 0 1px 0 var(--divider), 0 2px 8px rgba(0, 0, 0, .04); }
+  .appbar .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; padding-inline-start: 12px; min-width: 0; }
+  .appbar .brand svg { color: var(--primary); flex: none; }
+  .appbar .search { width: min(100%, 640px); justify-self: center; }
+  .appbar .search svg { color: var(--text-2); flex: none; }
+  .appbar .search .clear { width: 26px; height: 26px; border-radius: 50%; }
+  .appbar .end { display: flex; justify-content: flex-end; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn:disabled:hover { background: transparent; }
+
+  .wrap { max-width: 720px; margin: 0 auto; padding: 8px 20px 64px; }
+  .group-title { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 22px 6px 10px; }
+  .group-title:first-child { margin-top: 10px; }
+
+  /* ---------- download card ---------- */
+  .dl {
+    position: relative; display: flex; gap: 16px; padding: 16px 18px; padding-inline-end: 52px; margin-bottom: 10px;
+    overflow: visible; animation: in .18s ease both;
+  }
+  @keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .ftype {
+    --c: #6b7280; flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+    color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent);
+  }
+  .ftype.archive { --c: #c27803; } .ftype.image { --c: #0b8bd9; } .ftype.video { --c: #7c4dff; }
+  .ftype.audio { --c: #d6338a; } .ftype.pdf { --c: #d92d20; } .ftype.exe { --c: #4c54d2; } .ftype.doc { --c: #2563eb; }
+  @media (prefers-color-scheme: dark) {
+    .ftype { --c: #a5a9b4; }
+    .ftype.archive { --c: #f5b041; } .ftype.image { --c: #4fc3f7; } .ftype.video { --c: #a68bff; }
+    .ftype.audio { --c: #f472b6; } .ftype.pdf { --c: #ff7a6e; } .ftype.exe { --c: #8a91ff; } .ftype.doc { --c: #6ea8ff; }
+  }
+  .dl.dim .ftype { filter: grayscale(1); opacity: .6; }
+  .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .name {
+    align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-weight: 600; font-size: 14.5px; color: var(--text); background: none; border: 0; padding: 0; text-align: start;
+  }
+  button.name { cursor: pointer; }
+  button.name:hover { color: var(--primary); text-decoration: underline; }
+  button.name:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
+  .dl.cancelled .name, .dl.failed .name { text-decoration: line-through; color: var(--text-2); }
+  .src {
+    align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 12.5px; color: var(--text-2);
+  }
+  .src:hover { color: var(--primary); }
+  .status { font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .status.err { color: var(--danger); }
+  .status.ok { color: var(--text-2); }
+  .bar { position: relative; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; margin: 8px 0 4px; }
+  .bar > i {
+    position: absolute; inset-block: 0; inset-inline-start: 0; width: 0; border-radius: 2px;
+    background: var(--primary); transition: width .35s ease;
+  }
+  .dl.paused .bar > i { background: var(--text-3); }
+  .bar.indet > i { width: 32%; transition: none; animation: indet 1.25s ease-in-out infinite; }
+  @keyframes indet { from { inset-inline-start: -32%; } to { inset-inline-start: 100%; } }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .actions:empty { display: none; }
+  .actions .btn { height: 32px; padding: 0 14px; font-size: 12.5px; }
+  .actions .btn svg { flex: none; }
+  .actions .btn.link { border-color: transparent; background: transparent; color: var(--primary); padding: 0 10px; }
+  .actions .btn.link:hover { background: var(--primary-soft); }
+  .dl .x { position: absolute; top: 12px; inset-inline-end: 12px; }
+  .dl .x:focus-visible { outline: none; box-shadow: var(--focus); }
+  .dl.busy .actions .btn { pointer-events: none; opacity: .6; }
+  mark { background: var(--primary-soft); color: inherit; border-radius: 3px; padding: 0 1px; }
+
+  /* ---------- empty ---------- */
+  .empty { padding: 90px 20px; }
+  .empty .art {
+    width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 18px;
+    background: var(--primary-soft); color: var(--primary);
+  }
+  .empty h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--text); }
+  .empty p { margin: 0 auto 16px; max-width: 380px; }
+
+  @media (max-width: 760px) {
+    .appbar { grid-template-columns: auto 1fr auto; }
+    .appbar .brand span { display: none; }
+    .wrap { padding: 8px 12px 48px; }
+  }
+  @media (max-width: 480px) { #clear-btn span { display: none; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .bar.indet > i { inset-inline-start: 34%; } }
+</style>
+</head>
+<body>
+<header class="appbar" id="appbar">
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v9.5M6 8.5l4 4 4-4M4 16h12"/></svg>
+    <span data-t="pageTitle"></span>
+  </div>
+  <label class="search">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13 13 4 4"/></svg>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" dir="auto">
+    <button class="icon-btn clear" id="q-clear" type="button" hidden data-t-label="clearSearch">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg>
+    </button>
+  </label>
+  <div class="end">
+    <button class="btn ghost" id="clear-btn" type="button" disabled>
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10"/></svg>
+      <span data-t="clearAll"></span>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="list" aria-live="polite"></div>
+  <div id="state"></div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const brs = window.brs || {
+    boot: { lang: 'ar', dir: 'rtl' }, lang: 'ar', call: () => Promise.reject(new Error('bridge unavailable')),
+    on() {}, t: d => d.ar, toast() {}, bytes: n => n + ' B', host: u => u,
+  };
+  const LANG = brs.lang === 'en' ? 'en' : 'ar';
+  const t = (ar, en) => brs.t({ ar, en });
+  const $ = (s, r = document) => r.querySelector(s);
+  const call = (m, a) => { try { return Promise.resolve(brs.call(m, a)); } catch (e) { return Promise.reject(e); } };
+  const toast = m => { try { brs.toast(m); } catch (e) { /* ignore */ } };
+  const bytes = n => brs.bytes(Math.max(0, Number(n) || 0));
+
+  const STR = {
+    pageTitle: { ar: 'التنزيلات', en: 'Downloads' },
+    clearAll: { ar: 'مسح الكل', en: 'Clear all' },
+    clearSearch: { ar: 'مسح البحث', en: 'Clear search' },
+    searchPh: { ar: 'البحث في التنزيلات', en: 'Search downloads' },
+    pause: { ar: 'إيقاف مؤقت', en: 'Pause' },
+    resume: { ar: 'استئناف', en: 'Resume' },
+    cancel: { ar: 'إلغاء', en: 'Cancel' },
+    show: { ar: 'إظهار في المجلد', en: 'Show in folder' },
+    retry: { ar: 'إعادة المحاولة', en: 'Retry' },
+    remove: { ar: 'إزالة من القائمة', en: 'Remove from list' },
+    open: { ar: 'فتح الملف', en: 'Open file' },
+  };
+  function i18n(root = document) {
+    root.querySelectorAll('[data-t]').forEach(el => { el.textContent = brs.t(STR[el.dataset.t]); });
+    root.querySelectorAll('[data-t-label]').forEach(el => {
+      const s = brs.t(STR[el.dataset.tLabel]); el.setAttribute('aria-label', s); el.title = s;
+    });
+  }
+
+  /* ---------- icons ---------- */
+  const SV = (body, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  const FILE = '<path d="M5.5 2.5h6l4 4v10a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z"/><path d="M11.5 2.5v4h4"/>';
+  const FT = {
+    archive: FILE + '<path d="M8.5 4.5h1M8.5 6.5h1M8.5 8.5h1"/><rect x="7.8" y="10.5" width="2.4" height="3" rx=".6"/>',
+    image: FILE + '<circle cx="8.3" cy="10.2" r="1.1"/><path d="m6.5 15 2.6-2.6 1.9 1.9 1.3-1.3 1.7 2"/>',
+    video: FILE + '<path d="M8.5 10v4.5l3.8-2.25z"/>',
+    audio: FILE + '<path d="M9 15V10.2l3.5-.9v4.4"/><circle cx="8" cy="15" r="1"/><circle cx="11.5" cy="13.7" r="1"/>',
+    pdf: FILE + '<text x="10" y="14.6" text-anchor="middle" font-size="4.4" font-weight="700" font-family="Segoe UI, sans-serif" fill="currentColor" stroke="none">PDF</text>',
+    exe: '<rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M2.5 7.5h15"/><path d="m8.2 10.2-1.8 1.8 1.8 1.8M11.8 10.2l1.8 1.8-1.8 1.8"/>',
+    doc: FILE + '<path d="M7.5 10h5M7.5 12.3h5M7.5 14.6h3"/>',
+    generic: FILE,
+  };
+  const EXT = {
+    archive: 'zip rar 7z tar gz tgz bz2 xz zst lz cab iso',
+    image: 'png jpg jpeg gif webp svg bmp ico avif heic heif tif tiff psd',
+    video: 'mp4 mkv webm avi mov wmv flv m4v mpg mpeg 3gp ts',
+    audio: 'mp3 wav flac ogg oga m4a aac opus wma mid midi',
+    pdf: 'pdf',
+    exe: 'exe msi msix msixbundle appx appxbundle bat cmd ps1 apk dmg pkg deb rpm appimage jar com scr',
+    doc: 'doc docx odt rtf txt md xls xlsx ods csv ppt pptx odp epub json xml html htm log',
+  };
+  const EXT_MAP = {};
+  for (const [k, v] of Object.entries(EXT)) for (const e of v.split(' ')) EXT_MAP[e] = k;
+  const typeOf = name => EXT_MAP[(String(name).toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1]] || 'generic';
+  const IC = {
+    pause: SV('<path d="M7 5v10M13 5v10"/>', 16),
+    resume: SV('<path d="M7 5.2v9.6l7.5-4.8z"/>', 16),
+    cancel: SV('<path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/>', 16),
+    show: SV('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H8l2 2h5.5A1.5 1.5 0 0 1 17 8.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/>', 16),
+    retry: SV('<path d="M15.5 10A5.5 5.5 0 1 1 13.9 6.1M16 3.5V7h-3.5"/>', 16),
+    open: SV('<path d="M11 4h5v5M16 4l-7 7M14 12v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3"/>', 16),
+    x: SV('<path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/>', 18),
+  };
+
+  /* ---------- formatting ---------- */
+  function unitAr(n, sing, two, plural) {
+    const r = new Intl.PluralRules('ar').select(n);
+    if (r === 'one') return sing + ' واحدة'; // all units used here are feminine
+    if (r === 'two') return two;
+    return `${n.toLocaleString('ar')} ${r === 'few' ? plural : sing}`;
+  }
+  function eta(sec) {
+    sec = Math.max(1, Math.round(sec));
+    if (LANG === 'en') {
+      if (sec < 60) return `${sec} sec${sec === 1 ? '' : 's'} left`;
+      if (sec < 3600) { const m = Math.round(sec / 60); return `${m} min${m === 1 ? '' : 's'} left`; }
+      const h = Math.round(sec / 3600); return `${h} hour${h === 1 ? '' : 's'} left`;
+    }
+    let s;
+    if (sec < 60) s = unitAr(sec, 'ثانية', 'ثانيتان', 'ثوانٍ');
+    else if (sec < 3600) s = unitAr(Math.round(sec / 60), 'دقيقة', 'دقيقتان', 'دقائق');
+    else s = unitAr(Math.round(sec / 3600), 'ساعة', 'ساعتان', 'ساعات');
+    return 'متبقٍ ' + s;
+  }
+  const perSec = b => bytes(b) + t('/ث', '/s');
+  const SEP = ' • ';
+  function hostOf(u) { try { return new URL(u).hostname || u; } catch (e) { return u || ''; } }
+  function dayKey(ms) {
+    if (!ms) return 'unknown';
+    const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  }
+  function dayLabel(ms) {
+    if (!ms) return t('سابقًا', 'Earlier');
+    const d = new Date(ms), now = new Date();
+    const start = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((start(now) - start(d)) / 86400000);
+    if (diff === 0) return t('اليوم', 'Today');
+    if (diff === 1) return t('أمس', 'Yesterday');
+    try {
+      return d.toLocaleDateString(LANG, { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+    } catch (e) { return d.toDateString(); }
+  }
+
+  /* ---------- state ---------- */
+  let items = [];
+  let loaded = false, loadError = false;
+  let query = '';
+  const speed = new Map(); // id -> { t, r, bps, changed }
+  const cards = new Map(); // id -> element
+  let orderKey = '';
+
+  const normState = s => (['in_progress', 'paused', 'completed', 'interrupted', 'cancelled'].includes(s) ? s : 'in_progress');
+  function setItems(list) {
+    const now = performance.now();
+    items = (Array.isArray(list) ? list : []).filter(d => d && d.id != null).map(d => ({ ...d, state: normState(d.state) }));
+    const alive = new Set();
+    for (const d of items) {
+      const id = String(d.id); alive.add(id);
+      const r = Number(d.received) || 0;
+      const s = speed.get(id);
+      if (d.state !== 'in_progress') { speed.delete(id); continue; }
+      if (!s) { speed.set(id, { t: now, r, bps: 0, changed: now }); continue; }
+      const dt = (now - s.t) / 1000;
+      if (r !== s.r) s.changed = now;
+      if (dt >= 0.25) {
+        const inst = Math.max(0, (r - s.r) / dt);
+        s.bps = s.bps ? s.bps * 0.6 + inst * 0.4 : inst;
+        s.t = now; s.r = r;
+      }
+    }
+    for (const id of speed.keys()) if (!alive.has(id)) speed.delete(id);
+  }
+  function load() {
+    return call('downloads.list').then(r => {
+      loaded = true; loadError = false; setItems(r && r.items); render();
+    }).catch(() => { if (!loaded) { loadError = true; render(); } });
+  }
+
+  /* ---------- rendering ---------- */
+  function highlight(el, text, q) {
+    el.textContent = '';
+    if (!q) { el.textContent = text; return; }
+    const lo = text.toLowerCase(), ql = q.toLowerCase();
+    let i = 0, j;
+    while ((j = lo.indexOf(ql, i)) !== -1) {
+      if (j > i) el.append(text.slice(i, j));
+      const m = document.createElement('mark'); m.textContent = text.slice(j, j + q.length); el.append(m);
+      i = j + q.length;
+    }
+    if (i < text.length) el.append(text.slice(i));
+  }
+  function fileName(d) {
+    if (d.file) return String(d.file);
+    if (d.path) return String(d.path).split(/[\\/]/).pop();
+    try { return decodeURIComponent(new URL(d.url).pathname.split('/').pop()) || hostOf(d.url); } catch (e) { return String(d.url || ''); }
+  }
+  function statusOf(d) {
+    const r = Number(d.received) || 0, tot = Number(d.total) || 0;
+    switch (d.state) {
+      case 'in_progress': {
+        const s = speed.get(String(d.id));
+        const stalled = s && performance.now() - s.changed > 3000;
+        const bps = s && !stalled ? s.bps : 0;
+        if (r === 0 && !bps) return { text: t('جارٍ البدء…', 'Starting…') };
+        const parts = [tot > 0 ? t(`${bytes(r)} من ${bytes(tot)}`, `${bytes(r)} of ${bytes(tot)}`) : bytes(r)];
+        if (bps > 0) {
+          parts.push(perSec(bps));
+          if (tot > r) parts.push(eta((tot - r) / bps));
+        } else if (stalled) parts.push(t('في انتظار البيانات…', 'Waiting for data…'));
+        return { text: parts.join(SEP) };
+      }
+      case 'paused':
+        return { text: t('متوقف مؤقتًا', 'Paused') + SEP + (tot > 0 ? t(`${bytes(r)} من ${bytes(tot)}`, `${bytes(r)} of ${bytes(tot)}`) : bytes(r)) };
+      case 'completed':
+        return { text: bytes(tot || r), cls: 'ok' };
+      case 'cancelled':
+        return { text: t('تم الإلغاء', 'Cancelled') };
+      default: {
+        const err = d.error ? String(d.error) : t('فشل التنزيل', 'Download failed');
+        return { text: t('فشل', 'Failed') + ' – ' + err, cls: 'err' };
+      }
+    }
+  }
+  function actionBtn(kind, act, cls = '') {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn ' + cls; b.dataset.act = act;
+    b.innerHTML = IC[kind] + '<span></span>';
+    b.querySelector('span').textContent = brs.t(STR[kind]);
+    return b;
+  }
+  // structure signature: rebuild card markup only when this changes
+  const sig = d => [d.state, fileName(d), d.url, (Number(d.total) || 0) > 0, query].join('|');
+  function buildCard(el, d) {
+    const name = fileName(d);
+    const kind = typeOf(name);
+    const done = d.state === 'completed';
+    const failed = d.state === 'interrupted';
+    el.className = 'card dl ' + (failed ? 'failed' : d.state) + (d.state === 'cancelled' || failed ? ' dim' : '');
+    el.innerHTML = '';
+    const ic = document.createElement('div');
+    ic.className = 'ftype ' + kind; ic.innerHTML = SV(FT[kind], 24); ic.setAttribute('aria-hidden', 'true');
+    const body = document.createElement('div'); body.className = 'body';
+
+    const nm = document.createElement(done ? 'button' : 'div');
+    nm.className = 'name'; nm.dir = 'auto';
+    highlight(nm, name, query);
+    if (done) { nm.type = 'button'; nm.title = brs.t(STR.open) + ': ' + name; nm.dataset.act = 'open'; } else nm.title = name;
+
+    const src = document.createElement('a');
+    src.className = 'src'; src.dir = 'ltr'; src.href = d.url || '#';
+    highlight(src, hostOf(d.url), query);
+    src.title = d.url || '';
+    src.addEventListener('click', e => {
+      e.preventDefault();
+      if (d.url) call('open', { url: d.url, disposition: 'newtab' }).catch(() => toast(t('تعذّر فتح الرابط', 'Couldn’t open the link')));
+    });
+
+    const st = document.createElement('div'); st.className = 'status';
+    body.append(nm, src, st);
+
+    if (d.state === 'in_progress' || d.state === 'paused') {
+      const bar = document.createElement('div');
+      bar.className = 'bar' + ((Number(d.total) || 0) > 0 || d.state === 'paused' ? '' : ' indet');
+      bar.setAttribute('role', 'progressbar');
+      bar.innerHTML = '<i></i>';
+      body.append(bar);
+    }
+
+    const acts = document.createElement('div'); acts.className = 'actions';
+    if (d.state === 'in_progress') acts.append(actionBtn('pause', 'pause'), actionBtn('cancel', 'cancel'));
+    else if (d.state === 'paused') acts.append(actionBtn('resume', 'resume', 'primary'), actionBtn('cancel', 'cancel'));
+    else if (done) acts.append(actionBtn('show', 'show'));
+    else acts.append(actionBtn('retry', 'retry'));
+    body.append(acts);
+
+    el.append(ic, body);
+    if (d.state !== 'in_progress' && d.state !== 'paused') {
+      const x = document.createElement('button');
+      x.type = 'button'; x.className = 'icon-btn x'; x.dataset.act = 'remove'; x.innerHTML = IC.x;
+      const l = brs.t(STR.remove); x.title = l; x.setAttribute('aria-label', l + ': ' + name);
+      el.append(x);
+    }
+    el._sig = sig(d);
+  }
+  function updateCard(el, d) {
+    if (el._sig !== sig(d)) buildCard(el, d);
+    el._item = d;
+    const st = statusOf(d);
+    const s = el.querySelector('.status');
+    if (s.textContent !== st.text) s.textContent = st.text;
+    s.className = 'status' + (st.cls ? ' ' + st.cls : '');
+    const bar = el.querySelector('.bar');
+    if (bar) {
+      const tot = Number(d.total) || 0, r = Number(d.received) || 0;
+      if (tot > 0) {
+        const pct = Math.max(0, Math.min(100, (r / tot) * 100));
+        bar.firstChild.style.width = pct.toFixed(1) + '%';
+        bar.setAttribute('aria-valuenow', String(Math.round(pct)));
+        bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100');
+      } else if (d.state === 'paused') bar.firstChild.style.width = '0%';
+    }
+  }
+  function onCardClick(e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const card = e.currentTarget, d = card._item;
+    if (!d) return;
+    const act = btn.dataset.act;
+    if (act === 'remove') {
+      // optimistic removal
+      items = items.filter(x => String(x.id) !== String(d.id));
+      render();
+    } else card.classList.add('busy');
+    call('downloads.action', { id: d.id, action: act })
+      .then(() => { if (act !== 'open' && act !== 'show') return load(); })
+      .catch(() => {
+        toast(act === 'open' ? t('تعذّر فتح الملف. ربما نُقل أو حُذف.', 'Couldn’t open the file. It may have been moved or deleted.')
+          : t('تعذّر تنفيذ الإجراء', 'Couldn’t complete the action'));
+        if (act === 'remove') load();
+      })
+      .finally(() => card.classList.remove('busy'));
+  }
+  function emptyState(kind) {
+    const box = document.createElement('div');
+    box.className = 'empty';
+    let h, p, art = SV('<path d="M10 3v9.5M6 8.5l4 4 4-4M4 16h12"/>', 36), btn = null;
+    if (kind === 'error') {
+      art = SV('<path d="M10 3.5 17.5 16h-15z"/><path d="M10 8.5V12M10 14.2v.1"/>', 34);
+      h = t('تعذّر تحميل التنزيلات', 'Couldn’t load downloads');
+      p = t('حدث خطأ أثناء الاتصال بالمتصفح.', 'Something went wrong talking to the browser.');
+      btn = { label: t('إعادة المحاولة', 'Try again'), fn: () => { loadError = false; render(); load(); } };
+    } else if (kind === 'search') {
+      art = SV('<circle cx="9" cy="9" r="5.5"/><path d="m13 13 4 4"/>', 34);
+      h = t('لم يتم العثور على نتائج', 'No search results found');
+      p = t('لا توجد تنزيلات تطابق بحثك.', 'No downloads match your search.');
+    } else {
+      h = t('لا توجد تنزيلات بعد', 'No downloads yet');
+      p = t('ستظهر الملفات التي تنزّلها هنا.', 'Files you download appear here.');
+    }
+    box.innerHTML = `<div class="art">${art}</div><h2></h2><p></p>`;
+    box.querySelector('h2').textContent = h;
+    box.querySelector('p').textContent = p;
+    if (btn) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.textContent = btn.label; b.addEventListener('click', btn.fn);
+      box.appendChild(b);
+    }
+    return box;
+  }
+  function render() {
+    const list = $('#list'), state = $('#state');
+    const clearable = items.some(d => d.state !== 'in_progress' && d.state !== 'paused');
+    $('#clear-btn').disabled = !clearable;
+    state.replaceChildren();
+    if (loadError) { list.replaceChildren(); cards.clear(); orderKey = ''; state.append(emptyState('error')); return; }
+    if (!loaded) return;
+
+    const q = query.toLowerCase();
+    const shown = items
+      .filter(d => !q || fileName(d).toLowerCase().includes(q) || String(d.url || '').toLowerCase().includes(q))
+      .sort((a, b) => (Number(b.started) || 0) - (Number(a.started) || 0));
+
+    // keep card elements across pushes so focus/hover survive progress updates
+    const keep = new Set(shown.map(d => String(d.id)));
+    for (const [id, el] of cards) if (!keep.has(id)) { el.remove(); cards.delete(id); }
+    for (const d of shown) {
+      const id = String(d.id);
+      let el = cards.get(id);
+      if (!el) { el = document.createElement('div'); el.addEventListener('click', onCardClick); cards.set(id, el); }
+      updateCard(el, d);
+    }
+    const key = shown.map(d => dayKey(d.started) + ':' + d.id).join(',');
+    if (key !== orderKey) {
+      orderKey = key;
+      const nodes = []; let last = null;
+      for (const d of shown) {
+        const k = dayKey(d.started);
+        if (k !== last) {
+          const h = document.createElement('h2'); h.className = 'group-title'; h.textContent = dayLabel(d.started);
+          nodes.push(h); last = k;
+        }
+        nodes.push(cards.get(String(d.id)));
+      }
+      const active = document.activeElement;
+      list.replaceChildren(...nodes);
+      if (active && active !== document.body && list.contains(active)) active.focus({ preventScroll: true });
+    }
+    if (!shown.length) state.append(emptyState(q ? 'search' : 'empty'));
+  }
+
+  /* ---------- wiring ---------- */
+  $('#clear-btn').addEventListener('click', () => {
+    const btn = $('#clear-btn'); btn.disabled = true;
+    const backup = items;
+    items = items.filter(d => d.state === 'in_progress' || d.state === 'paused');
+    render();
+    call('downloads.clear').then(load).catch(() => {
+      items = backup; render(); toast(t('تعذّر مسح القائمة', 'Couldn’t clear the list'));
+    });
+  });
+  let qTimer = 0;
+  $('#q').addEventListener('input', () => {
+    $('#q-clear').hidden = !$('#q').value;
+    clearTimeout(qTimer);
+    qTimer = setTimeout(() => { query = $('#q').value.trim(); orderKey = ''; render(); }, 80);
+  });
+  $('#q').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#q').value) { $('#q').value = ''; $('#q').dispatchEvent(new Event('input')); } });
+  $('#q-clear').addEventListener('click', () => { $('#q').value = ''; $('#q').dispatchEvent(new Event('input')); $('#q').focus(); });
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); $('#q').focus(); $('#q').select(); }
+  });
+  addEventListener('scroll', () => $('#appbar').classList.toggle('scrolled', scrollY > 4), { passive: true });
+
+  brs.on('downloads', data => { loaded = true; loadError = false; setItems(data && data.items); render(); });
+  // refresh speed/"waiting" text even when no push arrives
+  setInterval(() => {
+    if (!items.some(d => d.state === 'in_progress')) return;
+    for (const d of items) if (d.state === 'in_progress') { const el = cards.get(String(d.id)); if (el) updateCard(el, d); }
+  }, 1500);
+
+  document.title = brs.t(STR.pageTitle);
+  i18n();
+  $('#q').placeholder = brs.t(STR.searchPh);
+  $('#q').setAttribute('aria-label', brs.t(STR.searchPh));
+  load();
+})();
+</script>
+</body>
+</html>

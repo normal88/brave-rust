@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="{{LANG}}" dir="{{DIR}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الإشارات المرجعية</title>
+<link rel="stylesheet" href="http://brs.ui/common.css">
+<script>window.__BRS_BOOT__ = {{BOOT}};</script>
+<script src="http://brs.ui/api.js"></script>
+<style>
+  [hidden] { display: none !important; }
+  /* ---------- app bar (Chromium bookmark manager style) ---------- */
+  .appbar {
+    position: sticky; top: 0; z-index: 20; height: 64px; display: grid;
+    grid-template-columns: 260px 1fr 260px; align-items: center; gap: 16px; padding: 0 20px;
+    background: var(--bg); transition: box-shadow .15s;
+  }
+  .appbar.scrolled { box-shadow: 0 1px 0 var(--divider), 0 2px 8px rgba(0, 0, 0, .04); }
+  .appbar .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; padding-inline-start: 12px; min-width: 0; }
+  .appbar .brand svg { color: var(--primary); flex: none; }
+  .appbar .search { width: min(100%, 640px); justify-self: center; }
+  .appbar .search svg { color: var(--text-2); flex: none; }
+  .appbar .search .clear { width: 26px; height: 26px; border-radius: 50%; }
+  .appbar .end { display: flex; justify-content: flex-end; }
+
+  .page { min-height: calc(100vh - 64px); }
+  .sidenav { top: 64px; height: calc(100vh - 64px); padding-top: 8px; }
+  .sidenav a.nav { cursor: pointer; user-select: none; }
+  .sidenav a.nav .count {
+    margin-inline-start: auto; font-size: 12px; font-weight: 600; color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .sidenav a.nav.active .count { color: var(--primary); }
+  .sidenav a.nav.drop-target { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); }
+  .main { padding-top: 8px; }
+  .main-inner { max-width: 820px; }
+  .topbar { min-height: 44px; }
+  .topbar h1 { font-size: 20px; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .topbar h1 .sub { font-size: 13px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+
+  .chips { display: none; gap: 8px; margin: 0 0 12px; }
+  .chip {
+    height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--divider); background: var(--surface);
+    cursor: pointer; font-weight: 500; font-size: 13px;
+  }
+  .chip.active { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
+
+  /* ---------- list ---------- */
+  #list:empty { display: none; }
+  .row.bm { min-height: 50px; padding: 6px 8px 6px 16px; padding-inline: 16px 8px; gap: 14px; cursor: pointer; position: relative; }
+  .row.bm:hover, .row.bm.menu-open { background: var(--surface-hover); }
+  .row.bm:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--primary); }
+  .fav-wrap {
+    width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; flex: none;
+    background: var(--surface-2); color: var(--text-2);
+  }
+  .bm .label { display: flex; align-items: baseline; gap: 12px; overflow: hidden; }
+  .bm .title, .bm .host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .bm .title { flex: 0 1 auto; font-weight: 500; }
+  .bm .host { flex: 0 10 auto; color: var(--text-2); font-size: 13px; }
+  .bm mark { background: var(--primary-soft); color: inherit; border-radius: 3px; padding: 0 1px; }
+  .bm .folder-tag {
+    flex: none; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px;
+    background: var(--surface-2); color: var(--text-2); font-size: 11.5px; font-weight: 600;
+  }
+  .bm .more { flex: none; opacity: .0; }
+  .row.bm:hover .more, .row.bm.menu-open .more, .bm .more:focus-visible { opacity: 1; }
+  .bm .more:focus-visible { outline: none; box-shadow: var(--focus); }
+  .row.bm.dragging { opacity: .4; }
+  .row.bm.drop-before::before, .row.bm.drop-after::after {
+    content: ""; position: absolute; inset-inline: 12px; height: 2px; border-radius: 2px; background: var(--primary); z-index: 2;
+  }
+  .row.bm.drop-before::before { top: -1px; }
+  .row.bm.drop-after::after { bottom: -1px; }
+  .hint { margin: 10px 6px 0; font-size: 12px; color: var(--text-3); }
+
+  /* ---------- empty / error ---------- */
+  .empty-card { padding: 56px 24px 60px; }
+  .empty .art {
+    width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 16px;
+    background: var(--primary-soft); color: var(--primary);
+  }
+  .empty h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--text); }
+  .empty p { margin: 0 auto 18px; max-width: 380px; }
+  .skeleton .row { pointer-events: none; }
+  .skeleton .bar { height: 12px; border-radius: 6px; background: var(--surface-2); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .5; } }
+
+  /* ---------- menu ---------- */
+  .menu {
+    position: fixed; z-index: 150; min-width: 220px; padding: 6px; border-radius: var(--radius-l);
+    background: var(--surface); box-shadow: 0 8px 28px rgba(0, 0, 0, .18), 0 0 0 1px var(--divider);
+    display: none; animation: pop .12s ease both;
+  }
+  .menu.open { display: block; }
+  @keyframes pop { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+  .menu button {
+    width: 100%; display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 12px; border: 0;
+    border-radius: var(--radius-m); background: transparent; cursor: pointer; text-align: start; font-size: 13.5px;
+  }
+  .menu button svg { color: var(--text-2); flex: none; }
+  .menu button:hover, .menu button:focus-visible { background: var(--surface-hover); outline: none; }
+  .menu button.danger, .menu button.danger svg { color: var(--danger); }
+  .menu hr { border: 0; border-top: 1px solid var(--divider); margin: 6px 4px; }
+
+  /* ---------- dialog ---------- */
+  .dialog form { display: flex; flex-direction: column; gap: 14px; }
+  .fld { display: flex; flex-direction: column; gap: 6px; }
+  .fld > span { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+  .fld .field { width: 100%; }
+  .fld .err { color: var(--danger); font-size: 12px; min-height: 0; }
+  .fld.invalid .field { border-color: var(--danger); }
+  .dialog { animation: dpop .16s ease both; }
+  @keyframes dpop { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+
+  /* ---------- snackbar with undo ---------- */
+  .snack {
+    position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 16px); z-index: 200;
+    display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 6px 8px; padding-inline: 18px 8px;
+    border-radius: 12px; background: var(--text); color: var(--bg); font-size: 13px; box-shadow: var(--shadow);
+    opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; max-width: min(560px, 92vw);
+  }
+  .snack.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+  .snack .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .snack button {
+    flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 700;
+    background: transparent; color: var(--primary);
+  }
+  @media (prefers-color-scheme: light) { .snack button { color: #a7acff; } }
+  .snack button:hover { background: rgba(127, 127, 127, .18); }
+
+  @media (max-width: 900px) {
+    .appbar { grid-template-columns: auto 1fr auto; }
+    .appbar .brand span { display: none; }
+    .chips { display: flex; }
+    .bm .more { opacity: 1; }
+  }
+  @media (max-width: 560px) {
+    .topbar #add-btn span { display: none; }
+    .bm .host { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="appbar" id="appbar">
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M6 3h8a1 1 0 0 1 1 1v13l-5-3.5L5 17V4a1 1 0 0 1 1-1z"/></svg>
+    <span data-t="pageTitle"></span>
+  </div>
+  <label class="search">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13 13 4 4"/></svg>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" dir="auto">
+    <button class="icon-btn clear" id="q-clear" type="button" hidden data-t-label="clearSearch">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg>
+    </button>
+  </label>
+  <div class="end"></div>
+</header>
+
+<div class="page">
+  <nav class="sidenav" id="sidenav" aria-label="folders">
+    <a class="nav" data-folder="bar" tabindex="0">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M2.5 8h15M7.5 10.5v4l1.5-1 1.5 1v-4"/></svg>
+      <span data-t="bar"></span><span class="count" id="count-bar"></span>
+    </a>
+    <a class="nav" data-folder="other" tabindex="0">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H8l2 2h5.5A1.5 1.5 0 0 1 17 8.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg>
+      <span data-t="other"></span><span class="count" id="count-other"></span>
+    </a>
+  </nav>
+
+  <main class="main">
+    <div class="main-inner">
+      <div class="chips" id="chips">
+        <button class="chip" type="button" data-folder="bar" data-t="bar"></button>
+        <button class="chip" type="button" data-folder="other" data-t="other"></button>
+      </div>
+      <div class="topbar">
+        <h1><span id="heading"></span><span class="sub" id="subheading"></span></h1>
+        <button class="btn primary" id="add-btn" type="button">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 4.5v11M4.5 10h11"/></svg>
+          <span data-t="add"></span>
+        </button>
+      </div>
+      <div class="card" id="list" role="list"></div>
+      <div id="state"></div>
+      <p class="hint" id="hint" hidden data-t="dragHint"></p>
+    </div>
+  </main>
+</div>
+
+<div class="menu" id="menu" role="menu">
+  <button type="button" role="menuitem" data-act="newtab">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4h5v5M16 4l-7 7M14 12v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3"/></svg>
+    <span data-t="openNewTab"></span>
+  </button>
+  <button type="button" role="menuitem" data-act="edit">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4.5l3 3L7 16H4v-3z"/></svg>
+    <span data-t="edit"></span>
+  </button>
+  <hr>
+  <button type="button" role="menuitem" data-act="delete" class="danger">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10"/></svg>
+    <span data-t="delete"></span>
+  </button>
+</div>
+
+<div class="backdrop" id="dlg-backdrop">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <h2 id="dlg-title"></h2>
+    <form id="dlg-form" novalidate>
+      <label class="fld" id="fld-title">
+        <span data-t="name"></span>
+        <input class="field" id="f-title" type="text" autocomplete="off" dir="auto">
+      </label>
+      <label class="fld" id="fld-url">
+        <span data-t="url"></span>
+        <input class="field" id="f-url" type="text" autocomplete="off" spellcheck="false" dir="ltr" placeholder="https://">
+        <span class="err" id="url-err" hidden></span>
+      </label>
+      <label class="fld">
+        <span data-t="folder"></span>
+        <select class="field" id="f-folder">
+          <option value="bar" data-t="bar"></option>
+          <option value="other" data-t="other"></option>
+        </select>
+      </label>
+      <div class="actions">
+        <button class="btn" type="button" id="dlg-cancel" data-t="cancel"></button>
+        <button class="btn primary" type="submit" id="dlg-save" data-t="save"></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="snack" id="snack" role="status"><span class="msg" id="snack-msg"></span><button type="button" id="snack-undo" data-t="undo"></button></div>
+
+<script>
+(() => {
+  'use strict';
+  const brs = window.brs || {
+    boot: { lang: 'ar', dir: 'rtl' }, lang: 'ar', call: () => Promise.reject(new Error('bridge unavailable')),
+    on() {}, t: d => d.ar, toast() {}, host: u => u,
+  };
+  const LANG = brs.lang === 'en' ? 'en' : 'ar';
+  const t = (ar, en) => brs.t({ ar, en });
+  const $ = (s, r = document) => r.querySelector(s);
+  const call = (m, a) => { try { return Promise.resolve(brs.call(m, a)); } catch (e) { return Promise.reject(e); } };
+  const toast = m => { try { brs.toast(m); } catch (e) { /* ignore */ } };
+
+  const STR = {
+    pageTitle: { ar: 'الإشارات المرجعية', en: 'Bookmarks' },
+    bar: { ar: 'شريط الإشارات', en: 'Bookmarks bar' },
+    other: { ar: 'إشارات أخرى', en: 'Other bookmarks' },
+    add: { ar: 'إضافة إشارة مرجعية', en: 'Add bookmark' },
+    openNewTab: { ar: 'فتح في علامة تبويب جديدة', en: 'Open in new tab' },
+    edit: { ar: 'تعديل', en: 'Edit' },
+    delete: { ar: 'حذف', en: 'Delete' },
+    name: { ar: 'الاسم', en: 'Name' },
+    url: { ar: 'عنوان URL', en: 'URL' },
+    folder: { ar: 'المجلد', en: 'Folder' },
+    cancel: { ar: 'إلغاء', en: 'Cancel' },
+    save: { ar: 'حفظ', en: 'Save' },
+    undo: { ar: 'تراجع', en: 'Undo' },
+    clearSearch: { ar: 'مسح البحث', en: 'Clear search' },
+    searchPh: { ar: 'البحث في الإشارات المرجعية', en: 'Search bookmarks' },
+    more: { ar: 'مزيد من الإجراءات', en: 'More actions' },
+    dragHint: { ar: 'اسحب الإشارات لإعادة ترتيبها، أو أفلتها على مجلد في القائمة الجانبية لنقلها.', en: 'Drag bookmarks to reorder them, or drop one on a folder in the side menu to move it.' },
+  };
+  const FOLDERS = ['bar', 'other'];
+  const ICON = {
+    globe: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c2 2.2 3 4.5 3 7s-1 4.8-3 7c-2-2.2-3-4.5-3-7s1-4.8 3-7z"/></svg>',
+    more: '<svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="4.5" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="10" cy="15.5" r="1.4"/></svg>',
+    bookmark: '<svg width="32" height="32" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M6 3h8a1 1 0 0 1 1 1v13l-5-3.5L5 17V4a1 1 0 0 1 1-1z"/></svg>',
+    search: '<svg width="30" height="30" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13 13 4 4"/></svg>',
+    warn: '<svg width="30" height="30" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 17.5 16h-15z"/><path d="M10 8.5v3.5M10 14.2v.1"/></svg>',
+    plus: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 4.5v11M4.5 10h11"/></svg>',
+    retry: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 10A5.5 5.5 0 1 1 13.9 6.1M16 3.5V7h-3.5"/></svg>',
+  };
+
+  function i18n(root = document) {
+    root.querySelectorAll('[data-t]').forEach(el => { el.textContent = brs.t(STR[el.dataset.t]); });
+    root.querySelectorAll('[data-t-label]').forEach(el => {
+      const s = brs.t(STR[el.dataset.tLabel]); el.setAttribute('aria-label', s); el.title = s;
+    });
+  }
+  function plural(n) {
+    if (LANG === 'en') return n === 1 ? '1 bookmark' : `${n.toLocaleString('en')} bookmarks`;
+    const num = n.toLocaleString('ar');
+    switch (new Intl.PluralRules('ar').select(n)) {
+      case 'zero': return 'لا توجد إشارات';
+      case 'one': return 'إشارة واحدة';
+      case 'two': return 'إشارتان';
+      case 'few': return `${num} إشارات`;
+      default: return `${num} إشارة`;
+    }
+  }
+  const folderName = f => brs.t(STR[f === 'bar' ? 'bar' : 'other']);
+
+  /* ---------- state ---------- */
+  let items = [];          // all bookmarks in API order (= order inside each folder)
+  let loaded = false, loadError = false;
+  let folder = location.hash === '#other' ? 'other' : 'bar';
+  let query = '';
+
+  const inFolder = f => items.filter(b => (b.folder === 'other' ? 'other' : 'bar') === f);
+  const folderOf = b => (b.folder === 'other' ? 'other' : 'bar');
+
+  function load() {
+    return call('bookmarks.list').then(r => {
+      items = Array.isArray(r && r.items) ? r.items.filter(b => b && b.id != null) : [];
+      loaded = true; loadError = false; render();
+    }).catch(() => { loadError = !loaded; render(); if (loaded) toast(t('تعذّر تحديث الإشارات المرجعية', 'Couldn’t refresh bookmarks')); });
+  }
+
+  /* ---------- rendering ---------- */
+  function hostOf(u) { try { const h = new URL(u).hostname; return h ? h.replace(/^www\./, '') : u; } catch (e) { return u || ''; } }
+  function faviconEl(b) {
+    const wrap = document.createElement('span');
+    wrap.className = 'fav-wrap';
+    let src = b.favicon || '';
+    if (!src) { try { const u = new URL(b.url); if (/^https?:$/.test(u.protocol)) src = `${u.protocol}//${u.host}/favicon.ico`; } catch (e) { /* none */ } }
+    if (!src) { wrap.innerHTML = ICON.globe; return wrap; }
+    const img = document.createElement('img');
+    img.className = 'favicon'; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => { wrap.innerHTML = ICON.globe; }, { once: true });
+    img.src = src;
+    wrap.appendChild(img);
+    return wrap;
+  }
+  function highlight(el, text, q) {
+    el.textContent = '';
+    if (!q) { el.textContent = text; return; }
+    const lo = text.toLowerCase(), ql = q.toLowerCase();
+    let i = 0, j;
+    while ((j = lo.indexOf(ql, i)) !== -1) {
+      if (j > i) el.append(text.slice(i, j));
+      const m = document.createElement('mark'); m.textContent = text.slice(j, j + q.length); el.append(m);
+      i = j + q.length;
+    }
+    if (i < text.length) el.append(text.slice(i));
+  }
+  function rowEl(b, searching) {
+    const row = document.createElement('div');
+    row.className = 'row bm';
+    row.setAttribute('role', 'listitem');
+    row.tabIndex = 0;
+    row.dataset.id = String(b.id);
+    const title = (b.title || '').trim() || hostOf(b.url) || b.url;
+    row.title = title + '\n' + b.url;
+
+    const label = document.createElement('div');
+    label.className = 'label';
+    const tt = document.createElement('span'); tt.className = 'title'; tt.dir = 'auto';
+    highlight(tt, title, searching ? query : '');
+    const hh = document.createElement('span'); hh.className = 'host'; hh.dir = 'ltr';
+    highlight(hh, hostOf(b.url), searching ? query : '');
+    label.append(tt, hh);
+    row.append(faviconEl(b), label);
+
+    if (searching) {
+      const tag = document.createElement('span');
+      tag.className = 'folder-tag'; tag.textContent = folderName(folderOf(b));
+      row.append(tag);
+    }
+    const more = document.createElement('button');
+    more.type = 'button'; more.className = 'icon-btn more'; more.innerHTML = ICON.more;
+    const ml = brs.t(STR.more); more.title = ml; more.setAttribute('aria-label', ml + ': ' + title);
+    more.setAttribute('aria-haspopup', 'menu');
+    more.addEventListener('click', e => { e.stopPropagation(); openMenu(b, more, row); });
+    row.append(more);
+
+    row.addEventListener('click', e => openBookmark(b, e.ctrlKey || e.metaKey ? 'newtab' : 'current'));
+    row.addEventListener('auxclick', e => { if (e.button === 1) { e.preventDefault(); openBookmark(b, 'background'); } });
+    row.addEventListener('keydown', e => {
+      if (e.target !== row) return;
+      if (e.key === 'Enter') openBookmark(b, e.ctrlKey ? 'newtab' : 'current');
+      else if (e.key === 'Delete') removeBookmark(b);
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const sib = e.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
+        if (sib) sib.focus();
+      }
+    });
+    if (!searching) wireDrag(row, b);
+    return row;
+  }
+  function emptyState(kind) {
+    const box = document.createElement('div');
+    box.className = 'card empty empty-card';
+    let art = ICON.bookmark, h, p, btn = null;
+    if (kind === 'error') {
+      art = ICON.warn; h = t('تعذّر تحميل الإشارات المرجعية', 'Couldn’t load bookmarks');
+      p = t('حدث خطأ أثناء الاتصال بالمتصفح. حاول مرة أخرى.', 'Something went wrong talking to the browser. Try again.');
+      btn = { label: t('إعادة المحاولة', 'Try again'), icon: ICON.retry, fn: () => { box.remove(); showSkeleton(); load(); } };
+    } else if (kind === 'search') {
+      art = ICON.search; h = t('لم يتم العثور على أي إشارات مرجعية', 'No bookmarks found');
+      p = t('جرّب كلمات بحث مختلفة.', 'Try different search terms.');
+    } else if (kind === 'bar') {
+      h = t('شريط الإشارات فارغ', 'Your bookmarks bar is empty');
+      p = t('أضف المواقع التي تزورها كثيرًا لتصل إليها بنقرة واحدة من شريط الإشارات.', 'Add the sites you visit most to reach them in one click from the bookmarks bar.');
+      btn = { label: brs.t(STR.add), icon: ICON.plus, fn: () => openDialog(null) };
+    } else {
+      h = t('لا توجد إشارات أخرى', 'No other bookmarks');
+      p = t('الإشارات المرجعية التي تحفظها في «إشارات أخرى» ستظهر هنا.', 'Bookmarks you save to “Other bookmarks” will show up here.');
+      btn = { label: brs.t(STR.add), icon: ICON.plus, fn: () => openDialog(null) };
+    }
+    box.innerHTML = `<div class="art">${art}</div><h2></h2><p></p>`;
+    box.querySelector('h2').textContent = h;
+    box.querySelector('p').textContent = p;
+    if (btn) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.innerHTML = btn.icon + '<span></span>';
+      b.querySelector('span').textContent = btn.label;
+      b.addEventListener('click', btn.fn);
+      box.appendChild(b);
+    }
+    return box;
+  }
+  function showSkeleton() {
+    const list = $('#list');
+    list.classList.add('skeleton');
+    list.innerHTML = Array.from({ length: 5 }, (_, i) =>
+      `<div class="row bm"><span class="fav-wrap"></span><div class="label" style="flex:1"><div class="bar" style="width:${38 + (i * 17) % 40}%"></div></div></div>`).join('');
+  }
+  function render() {
+    closeMenu();
+    const list = $('#list'), state = $('#state');
+    list.classList.remove('skeleton');
+    $('#count-bar').textContent = loaded ? inFolder('bar').length.toLocaleString(LANG) : '';
+    $('#count-other').textContent = loaded ? inFolder('other').length.toLocaleString(LANG) : '';
+    const searching = !!query;
+    document.querySelectorAll('[data-folder]').forEach(a => {
+      const on = !searching && a.dataset.folder === folder;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    $('#heading').textContent = searching ? t('نتائج البحث', 'Search results') : folderName(folder);
+    state.replaceChildren();
+    if (loadError) { list.replaceChildren(); $('#subheading').textContent = ''; $('#hint').hidden = true; state.appendChild(emptyState('error')); return; }
+    if (!loaded) { showSkeleton(); return; }
+
+    let shown;
+    if (searching) {
+      const q = query.toLowerCase();
+      shown = items.filter(b => (b.title || '').toLowerCase().includes(q) || (b.url || '').toLowerCase().includes(q));
+    } else {
+      shown = inFolder(folder);
+    }
+    $('#subheading').textContent = shown.length ? plural(shown.length) : '';
+    list.replaceChildren(...shown.map(b => rowEl(b, searching)));
+    $('#hint').hidden = searching || shown.length < 2;
+    if (!shown.length) state.appendChild(emptyState(searching ? 'search' : folder));
+  }
+
+  /* ---------- actions ---------- */
+  function openBookmark(b, disposition) {
+    call('open', { url: b.url, disposition }).catch(() => {
+      if (disposition === 'current') location.href = b.url; else toast(t('تعذّر فتح الإشارة', 'Couldn’t open the bookmark'));
+    });
+  }
+  let snackTimer = 0, undoFn = null;
+  function snack(msg, onUndo) {
+    const el = $('#snack');
+    $('#snack-msg').textContent = msg;
+    $('#snack-undo').hidden = !onUndo;
+    undoFn = onUndo || null;
+    el.classList.add('show');
+    clearTimeout(snackTimer);
+    snackTimer = setTimeout(() => { el.classList.remove('show'); undoFn = null; }, 6000);
+  }
+  function removeBookmark(b) {
+    const list = inFolder(folderOf(b));
+    const index = list.findIndex(x => String(x.id) === String(b.id));
+    const backup = items.slice();
+    items = items.filter(x => String(x.id) !== String(b.id));
+    render();
+    call('bookmarks.delete', { id: b.id }).then(() => {
+      const name = (b.title || '').trim() || hostOf(b.url);
+      snack(t(`تم حذف «${name}»`, `Deleted “${name}”`), () => {
+        call('bookmarks.add', { title: b.title || '', url: b.url, folder: folderOf(b) })
+          .then(item => (item && item.id != null && index >= 0 ? call('bookmarks.move', { id: item.id, index }).catch(() => {}) : null))
+          .then(load)
+          .catch(() => toast(t('تعذّر استعادة الإشارة', 'Couldn’t restore the bookmark')));
+      });
+    }).catch(() => {
+      items = backup; render();
+      toast(t('تعذّر حذف الإشارة', 'Couldn’t delete the bookmark'));
+    });
+  }
+
+  /* ---------- drag to reorder ---------- */
+  let drag = null; // { id, folder }
+  function clearDropMarks() {
+    document.querySelectorAll('.drop-before, .drop-after').forEach(r => r.classList.remove('drop-before', 'drop-after'));
+    document.querySelectorAll('.drop-target').forEach(r => r.classList.remove('drop-target'));
+  }
+  function wireDrag(row, b) {
+    row.draggable = true;
+    row.addEventListener('dragstart', e => {
+      closeMenu();
+      drag = { id: String(b.id), folder: folderOf(b) };
+      row.classList.add('dragging');
+      try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/uri-list', b.url); e.dataTransfer.setData('text/plain', b.url); } catch (err) { /* ignore */ }
+    });
+    row.addEventListener('dragend', () => { row.classList.remove('dragging'); clearDropMarks(); drag = null; });
+    row.addEventListener('dragover', e => {
+      if (!drag || drag.id === String(b.id)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const r = row.getBoundingClientRect();
+      const after = e.clientY > r.top + r.height / 2;
+      clearDropMarks();
+      row.classList.add(after ? 'drop-after' : 'drop-before');
+    });
+    row.addEventListener('dragleave', e => { if (!row.contains(e.relatedTarget)) row.classList.remove('drop-before', 'drop-after'); });
+    row.addEventListener('drop', e => {
+      if (!drag) return;
+      e.preventDefault();
+      const after = row.classList.contains('drop-after');
+      clearDropMarks();
+      reorder(drag.id, String(b.id), after);
+    });
+  }
+  function reorder(dragId, targetId, after) {
+    if (dragId === targetId) return;
+    const f = folder;
+    const list = inFolder(f);
+    const from = list.findIndex(x => String(x.id) === dragId);
+    let to = list.findIndex(x => String(x.id) === targetId) + (after ? 1 : 0);
+    if (from < 0 || to < 0) return;
+    if (from < to) to -= 1;
+    if (from === to) return;
+    const backup = items.slice();
+    const moved = list.splice(from, 1)[0];
+    list.splice(to, 0, moved);
+    // rebuild global array: keep other folder entries, replace this folder's sequence
+    let k = 0;
+    items = items.map(x => (folderOf(x) === f ? list[k++] : x));
+    render();
+    const el = document.querySelector(`.row.bm[data-id="${CSS.escape(dragId)}"]`);
+    if (el) el.focus({ preventScroll: true });
+    call('bookmarks.move', { id: moved.id, index: to }).catch(() => {
+      items = backup; render(); toast(t('تعذّر نقل الإشارة', 'Couldn’t move the bookmark'));
+    });
+  }
+  function wireFolderDrop(el) {
+    el.addEventListener('dragover', e => {
+      if (!drag || el.dataset.folder === drag.folder) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move'; el.classList.add('drop-target');
+    });
+    el.addEventListener('dragleave', () => el.classList.remove('drop-target'));
+    el.addEventListener('drop', e => {
+      if (!drag) return;
+      e.preventDefault(); el.classList.remove('drop-target');
+      const b = items.find(x => String(x.id) === drag.id);
+      const target = el.dataset.folder;
+      if (!b || target === folderOf(b)) return;
+      call('bookmarks.update', { id: b.id, title: b.title || '', url: b.url, folder: target })
+        .then(() => { snack(t(`تم النقل إلى «${folderName(target)}»`, `Moved to “${folderName(target)}”`)); return load(); })
+        .catch(() => toast(t('تعذّر نقل الإشارة', 'Couldn’t move the bookmark')));
+    });
+  }
+
+  /* ---------- menu ---------- */
+  let menuFor = null;
+  function openMenu(b, anchor, row) {
+    const menu = $('#menu');
+    if (menuFor && menuFor.b === b) { closeMenu(); return; }
+    closeMenu();
+    menuFor = { b, anchor, row };
+    row.classList.add('menu-open');
+    anchor.setAttribute('aria-expanded', 'true');
+    menu.classList.add('open');
+    const r = anchor.getBoundingClientRect();
+    const mw = menu.offsetWidth, mh = menu.offsetHeight;
+    const rtl = document.documentElement.dir === 'rtl';
+    let left = rtl ? r.left : r.right - mw;
+    left = Math.max(8, Math.min(left, innerWidth - mw - 8));
+    let top = r.bottom + 4;
+    if (top + mh > innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+    menu.style.left = left + 'px'; menu.style.top = top + 'px';
+    const first = menu.querySelector('button'); if (first) first.focus();
+  }
+  function closeMenu(refocus) {
+    const menu = $('#menu');
+    if (!menuFor) return;
+    menu.classList.remove('open');
+    menuFor.row.classList.remove('menu-open');
+    menuFor.anchor.removeAttribute('aria-expanded');
+    if (refocus && menuFor.anchor.isConnected) menuFor.anchor.focus();
+    menuFor = null;
+  }
+  $('#menu').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn || !menuFor) return;
+    const b = menuFor.b;
+    closeMenu();
+    if (btn.dataset.act === 'newtab') openBookmark(b, 'newtab');
+    else if (btn.dataset.act === 'edit') openDialog(b);
+    else if (btn.dataset.act === 'delete') removeBookmark(b);
+  });
+  $('#menu').addEventListener('keydown', e => {
+    const btns = [...$('#menu').querySelectorAll('button')];
+    const i = btns.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); btns[(i + 1) % btns.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); btns[(i - 1 + btns.length) % btns.length].focus(); }
+    else if (e.key === 'Tab') closeMenu();
+  });
+  document.addEventListener('mousedown', e => { if (menuFor && !e.target.closest('#menu') && !e.target.closest('.more')) closeMenu(); });
+  addEventListener('resize', () => closeMenu());
+  addEventListener('scroll', () => { closeMenu(); $('#appbar').classList.toggle('scrolled', scrollY > 4); }, { passive: true });
+
+  /* ---------- add / edit dialog ---------- */
+  let editing = null, dlgReturn = null;
+  function openDialog(b) {
+    closeMenu();
+    editing = b;
+    dlgReturn = document.activeElement;
+    $('#dlg-title').textContent = b ? t('تعديل الإشارة المرجعية', 'Edit bookmark') : t('إضافة إشارة مرجعية', 'Add bookmark');
+    $('#f-title').value = b ? (b.title || '') : '';
+    $('#f-url').value = b ? (b.url || '') : '';
+    $('#f-folder').value = b ? folderOf(b) : (query ? 'bar' : folder);
+    setUrlError('');
+    $('#dlg-save').disabled = false;
+    $('#dlg-backdrop').classList.add('open');
+    setTimeout(() => (b ? $('#f-title') : $('#f-url')).focus(), 0);
+  }
+  function closeDialog() {
+    $('#dlg-backdrop').classList.remove('open');
+    editing = null;
+    if (dlgReturn && dlgReturn.isConnected && dlgReturn.focus) dlgReturn.focus();
+  }
+  function setUrlError(msg) {
+    const err = $('#url-err');
+    err.textContent = msg; err.hidden = !msg;
+    $('#fld-url').classList.toggle('invalid', !!msg);
+  }
+  function normalizeUrl(raw) {
+    let s = raw.trim();
+    if (!s) return null;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s;
+    try {
+      const u = new URL(s);
+      if (/^https?:$/.test(u.protocol) && !u.hostname) return null;
+      return u.href;
+    } catch (e) { return null; }
+  }
+  $('#dlg-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const url = normalizeUrl($('#f-url').value);
+    if (!url) { setUrlError(t('أدخل عنوان URL صالحًا', 'Enter a valid URL')); $('#f-url').focus(); return; }
+    const title = $('#f-title').value.trim() || hostOf(url);
+    const f = $('#f-folder').value === 'other' ? 'other' : 'bar';
+    const save = $('#dlg-save');
+    save.disabled = true;
+    const p = editing
+      ? call('bookmarks.update', { id: editing.id, title, url, folder: f })
+      : call('bookmarks.add', { title, url, folder: f });
+    const wasEdit = !!editing;
+    p.then(() => {
+      closeDialog();
+      if (!query) { folder = f; history.replaceState(null, '', '#' + f); }
+      toast(wasEdit ? t('تم حفظ الإشارة المرجعية', 'Bookmark saved') : t('تمت إضافة الإشارة المرجعية', 'Bookmark added'));
+      return load();
+    }).catch(() => {
+      save.disabled = false;
+      toast(t('تعذّر حفظ الإشارة المرجعية', 'Couldn’t save the bookmark'));
+    });
+  });
+  $('#f-url').addEventListener('input', () => setUrlError(''));
+  $('#dlg-cancel').addEventListener('click', closeDialog);
+  $('#dlg-backdrop').addEventListener('mousedown', e => { if (e.target === e.currentTarget) closeDialog(); });
+
+  /* ---------- wiring ---------- */
+  function selectFolder(f) {
+    folder = f;
+    if (query) { query = ''; $('#q').value = ''; $('#q-clear').hidden = true; }
+    history.replaceState(null, '', '#' + f);
+    render();
+    scrollTo({ top: 0 });
+  }
+  document.querySelectorAll('.sidenav a.nav, .chip').forEach(el => {
+    el.addEventListener('click', e => { e.preventDefault(); selectFolder(el.dataset.folder); });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectFolder(el.dataset.folder); } });
+    wireFolderDrop(el);
+  });
+  let qTimer = 0;
+  $('#q').addEventListener('input', () => {
+    $('#q-clear').hidden = !$('#q').value;
+    clearTimeout(qTimer);
+    qTimer = setTimeout(() => { query = $('#q').value.trim(); render(); }, 80);
+  });
+  $('#q').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#q').value) { e.stopPropagation(); $('#q').value = ''; $('#q').dispatchEvent(new Event('input')); } });
+  $('#q-clear').addEventListener('click', () => { $('#q').value = ''; $('#q').dispatchEvent(new Event('input')); $('#q').focus(); });
+  $('#add-btn').addEventListener('click', () => openDialog(null));
+  $('#snack-undo').addEventListener('click', () => {
+    const fn = undoFn; undoFn = null; $('#snack').classList.remove('show'); if (fn) fn();
+  });
+  addEventListener('hashchange', () => { const f = location.hash === '#other' ? 'other' : 'bar'; if (f !== folder) selectFolder(f); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if ($('#dlg-backdrop').classList.contains('open')) { e.preventDefault(); closeDialog(); }
+      else if (menuFor) { e.preventDefault(); closeMenu(true); }
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); $('#q').focus(); $('#q').select(); }
+  });
+
+  document.title = brs.t(STR.pageTitle);
+  i18n();
+  $('#q').placeholder = brs.t(STR.searchPh);
+  $('#q').setAttribute('aria-label', brs.t(STR.searchPh));
+  render();
+  load();
+})();
+</script>
+</body>
+</html>

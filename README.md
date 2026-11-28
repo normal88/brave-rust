@@ -9,12 +9,14 @@ It uses Chromium through **WebView2** (via [wry](https://github.com/tauri-apps/w
 ## Features
 
 - **Brave look**: frameless window with tabs in the title bar, centered address bar, light/dark themes, private windows
-- **Shields** (per site):
-  - trackers & ads blocking — aggressive / standard / off
-  - cosmetic filtering (hides ad elements)
-  - automatic HTTPS upgrade with HTTP fallback
+- **Shields** (per site), set up like Brave's:
+  - the same default filter lists Brave enables (uBlock Origin incl. quick-fixes/unbreak, EasyList, EasyPrivacy, Brave's own lists, first-party, cookie-notice and app-promo blockers) + Liste AR + your custom filters
+  - **scriptlets** (uBO + Brave) injected at document start — this is what removes YouTube/Twitch-style ads — and `$redirect` stubs
+  - Standard mode with Brave's first-party protections, or Aggressive
+  - cosmetic filtering incl. procedural filters (`:has-text`, `:upward`, `:remove()`, …)
+  - tracking-parameter stripping (fbclid, gclid, …), automatic HTTPS upgrade with HTTP fallback
   - block scripts, fingerprinting protection, Global Privacy Control
-- **Filter lists**: EasyList, EasyPrivacy, uBlock Origin filters/privacy, Liste AR + your own custom filters
+  - the compiled engine is cached on disk, so Shields is ready before the first page loads
 - **Tabs**: drag to reorder, context menu, hover cards, audio/mute indicator, tab search, reopen closed tab
 - **Address bar**: suggestions from history, bookmarks and your search engine
 - **Find in page**, zoom, print, full screen, developer tools
@@ -32,7 +34,18 @@ cargo build --release
 .\target\release\brave-rust.exe
 ```
 
-Data (profile, history, bookmarks, filter lists, settings) is stored in `%LOCALAPPDATA%\BraveRust`.
+Data (profile, history, bookmarks, filter lists, settings) is stored in `%LOCALAPPDATA%\BraveRust`
+(override with the `BRAVERUST_DATA` environment variable; `BRAVERUST_DEBUG=1` writes a `debug.log` of blocked requests and scriptlet timing).
+
+### Scriptlet resources
+
+`assets/resources.json` (uBO scriptlets + redirect resources + Brave resources) is generated with Node.js:
+
+```powershell
+node tools/build-resources.mjs
+```
+
+The browser downloads it from this repository at runtime. See `assets/THIRD_PARTY_NOTICES.md` for licenses.
 
 ## Layout
 

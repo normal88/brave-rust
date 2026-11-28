@@ -1,6 +1,6 @@
 [package]
 name = "brave-rust"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 description = "A small privacy browser in Rust: WebView2 + Brave's adblock-rust engine"
 
@@ -23,6 +23,7 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_Gdi",
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
 ] }
 windows-core = "0.62"
 

@@ -16,7 +16,7 @@ mod import;
 mod shields;
 mod store;
 
-use adblock::Engine;
+
 use serde_json::{Value, json};
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
@@ -97,7 +97,7 @@ pub enum UserEvent {
 
 /// State shared with COM handlers (all on the UI thread).
 pub struct Shared {
-    pub engine: RefCell<Option<Engine>>,
+    pub engine: RefCell<Option<shields::Engines>>,
     pub settings: RefCell<Settings>,
     pub sites: RefCell<HashMap<String, SiteOverride>>,
     pub http_ok: RefCell<HashSet<String>>,
@@ -129,6 +129,7 @@ struct Tab {
     cosmetic_exceptions: HashSet<String>,
     generichide: bool,
     config_script: Rc<RefCell<Option<String>>>,
+    doc_script: Rc<RefCell<hooks::DocScript>>,
     find: Option<(i32, i32)>,
 }
 
@@ -523,8 +524,9 @@ impl App {
         let fp_js = format!("{}\n{}", self.fp_config_js(), FP_JS);
 
         let (p_ipc, p_title, p_load, p_new) = (self.proxy(), self.proxy(), self.proxy(), self.proxy());
+        // Created blank: the URL is loaded only after the Shields hooks are attached and the
+        // document-start script is registered (see below).
         let built = WebViewBuilder::new_with_web_context(&mut self.context)
-            .with_url(url)
             .with_bounds(bounds)
             .with_visible(false)
             .with_incognito(private)
@@ -558,15 +560,19 @@ impl App {
             }
         };
         let _ = webview.set_theme(theme_of(&settings));
+        let doc_script = Rc::new(RefCell::new(hooks::DocScript::default()));
         let ctx = hooks::TabCtx {
             id,
             private,
             top_url,
             upgraded: Rc::new(RefCell::new(None)),
+            doc_script: doc_script.clone(),
         };
         if let Err(e) = hooks::attach_tab(&webview, ctx, self.shared.clone()) {
             eprintln!("could not attach hooks: {e}");
         }
+        hooks::prime_doc_script(&webview, &doc_script, url, &self.shared);
+        let _ = webview.load_url(url);
         hooks::raise(self.wins[wi].chrome_hwnd);
 
         let tab = Tab {
@@ -586,6 +592,7 @@ impl App {
             cosmetic_exceptions: HashSet::new(),
             generichide: false,
             config_script,
+            doc_script,
             find: None,
         };
         let win = &mut self.wins[wi];
@@ -721,9 +728,11 @@ impl App {
             }
             "newwindow" => {}
             _ => {
+                let shared = self.shared.clone();
                 let w = &mut self.wins[wi];
                 if let Some(t) = w.tabs.get_mut(w.active) {
                     t.url = url.clone();
+                    hooks::prime_doc_script(&t.webview, &t.doc_script, &url, &shared);
                     let _ = t.webview.load_url(&url);
                     let _ = t.webview.focus();
                 }
@@ -1365,6 +1374,7 @@ impl App {
         let Some((wi, ti)) = self.find_tab(id) else { return true };
         match msg["t"].as_str().unwrap_or("") {
             "pagedown" => self.eval_chrome(wi, "window.ui&&ui.closePanels()"),
+            "sc" => debug_log(&format!("scriptlets at DOMContentLoaded: {} ({})", msg["v"], msg["u"].as_str().unwrap_or(""))),
             "cosm_init" => {
                 let url = msg["u"].as_str().unwrap_or("").to_string();
                 if !url.starts_with("http") || is_internal(&url) || !self.site_shields(&url).shields {
@@ -1376,17 +1386,26 @@ impl App {
                 let res = {
                     let engine = self.shared.engine.borrow();
                     let Some(engine) = engine.as_ref() else { return true };
-                    engine.url_cosmetic_resources(&url)
+                    engine.cosmetic(&url)
                 };
                 let css: String = res.hide_selectors.iter().map(|s| format!("{s}{{display:none!important}}\n")).collect();
+                let procedural: Vec<&String> = res.procedural_actions.iter().collect();
                 let t = &mut self.wins[wi].tabs[ti];
-                t.cosmetic_exceptions = res.exceptions;
+                t.cosmetic_exceptions = res.exceptions.clone();
                 t.generichide = res.generichide;
                 if !css.is_empty() {
                     let _ = t.webview.evaluate_script(&format!("window.__brsHide&&__brsHide({})", js(&css)));
                 }
+                if !procedural.is_empty() {
+                    let _ = t.webview.evaluate_script(&format!("window.__brsProcedural&&__brsProcedural({})", js(&procedural)));
+                }
+                // Scriptlets normally run at document start (registered on NavigationStarting);
+                // this is only a fallback if that didn't happen for this document.
                 if !res.injected_script.trim().is_empty() {
-                    let _ = t.webview.evaluate_script(&format!("try{{{}}}catch(e){{}}", res.injected_script));
+                    let _ = t.webview.evaluate_script(&format!(
+                        "if(!window.__brsSc){{Object.defineProperty(window,'__brsSc',{{value:2}});try{{{}}}catch(e){{}}}}",
+                        res.injected_script
+                    ));
                 }
             }
             "cosm" => {
@@ -1402,7 +1421,7 @@ impl App {
                 let selectors = {
                     let engine = self.shared.engine.borrow();
                     let Some(engine) = engine.as_ref() else { return true };
-                    engine.hidden_class_id_selectors(to_vec(&msg["c"]), to_vec(&msg["i"]), &t.cosmetic_exceptions)
+                    engine.hidden(&to_vec(&msg["c"]), &to_vec(&msg["i"]), &t.cosmetic_exceptions)
                 };
                 if !selectors.is_empty() {
                     let css: String = selectors.iter().map(|s| format!("{s}{{display:none!important}}\n")).collect();
@@ -1672,6 +1691,17 @@ impl App {
     }
 }
 
+/// Appends a line to <data>/debug.log when BRAVERUST_DEBUG is set (developer aid).
+pub fn debug_log(msg: &str) {
+    if std::env::var_os("BRAVERUST_DEBUG").is_none() {
+        return;
+    }
+    use std::io::Write as _;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(store::data_dir().join("debug.log")) {
+        let _ = writeln!(f, "{} {msg}", store::now_ms());
+    }
+}
+
 fn base64_decode(s: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(s.len() * 3 / 4);
     let mut buf = 0u32;
@@ -1776,7 +1806,20 @@ fn main() {
         pending_import_toast,
     };
 
-    spawn_engine_loader(proxy.clone(), false);
+    // Like Brave: have Shields ready before the first page loads, from the compiled cache;
+    // rebuild in the background only when lists are missing or stale.
+    let cached = shields::load_cache();
+    let have_cache = cached.is_some();
+    if let Some(c) = cached {
+        app.engine_rules = c.rules;
+        app.lists = c.lists;
+        app.lists_loading = false;
+        *app.shared.engine.borrow_mut() = Some(c.engines);
+    }
+    if !have_cache || shields::needs_refresh() {
+        app.lists_loading = true;
+        spawn_engine_loader(proxy.clone(), false);
+    }
 
     // What to open at startup.
     let cli_url = std::env::args().nth(1).filter(|a| !a.starts_with("--")).map(|a| resolve_input(&a, &settings));
@@ -1947,6 +1990,7 @@ fn main() {
                     }
                 }
                 UserEvent::Blocked(id, url, bytes) => {
+                    debug_log(&format!("blocked {url}"));
                     if let Some((wi, ti)) = app.find_tab(id) {
                         let private = app.wins[wi].private;
                         let t = &mut app.wins[wi].tabs[ti];
@@ -1967,7 +2011,18 @@ fn main() {
                     app.engine_rules = loaded.rules;
                     app.lists = loaded.lists;
                     app.lists_loading = false;
-                    *app.shared.engine.borrow_mut() = Some(loaded.engine);
+                    let first = app.shared.engine.borrow().is_none();
+                    *app.shared.engine.borrow_mut() = Some(loaded.engines);
+                    // Very first run (no cache): pages opened before Shields was ready get reloaded.
+                    if first {
+                        for w in &app.wins {
+                            for t in &w.tabs {
+                                if t.url.starts_with("http") && !is_internal(&t.url) {
+                                    hooks::reload(&t.webview);
+                                }
+                            }
+                        }
+                    }
                     let lists = app.lists_json();
                     app.push_event("http://brs.settings", "lists", &lists);
                     app.mark_all_dirty();

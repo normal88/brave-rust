@@ -12,7 +12,8 @@ pub fn data_dir() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
-    let dir = base.join("BraveRust");
+    // BRAVERUST_DATA overrides the profile folder (handy for testing a second instance).
+    let dir = std::env::var_os("BRAVERUST_DATA").map(PathBuf::from).unwrap_or_else(|| base.join("BraveRust"));
     let _ = fs::create_dir_all(&dir);
     dir
 }

@@ -15,6 +15,7 @@ use webview2_com::*;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, RGN_OR, SetWindowRgn};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
+use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::Win32::UI::WindowsAndMessaging::{HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos};
 use windows::core::{BOOL, HSTRING, Interface, PWSTR};
 use wry::{WebView, WebViewExtWindows};
@@ -26,6 +27,141 @@ pub struct TabCtx {
     pub top_url: Rc<RefCell<String>>,
     /// Original http:// URL while an automatic HTTPS upgrade is in flight.
     pub upgraded: Rc<RefCell<Option<String>>>,
+    /// The document-start Shields script (scriptlets + early CSS) currently registered.
+    pub doc_script: Rc<RefCell<DocScript>>,
+}
+
+/// Document-start Shields scripts registered in a tab, one per site (most recent first).
+/// Each script only activates on its own hostname, so keeping several registered means
+/// reloads and repeat visits always have them in place before the page's own scripts run.
+#[derive(Default)]
+pub struct DocScript {
+    entries: Vec<DocEntry>,
+    generation: u64,
+}
+
+struct DocEntry {
+    host: String,
+    hash: u64,
+    generation: u64,
+    id: Option<String>,
+}
+
+const DOC_SCRIPT_SITES: usize = 6;
+
+fn hash_str(s: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    s.hash(&mut h);
+    h.finish()
+}
+
+fn remove_script(core: &ICoreWebView2, id: Option<String>) {
+    if let Some(id) = id {
+        unsafe {
+            let _ = core.RemoveScriptToExecuteOnDocumentCreated(&HSTRING::from(id));
+        }
+    }
+}
+
+/// Makes sure `host` has `js` registered as its document-start script (or none, if `js` is
+/// None). Registration is async; a generation number lets a late completion for a replaced
+/// script remove itself.
+fn register_doc_script(core: &ICoreWebView2, slot: &Rc<RefCell<DocScript>>, host: &str, js: Option<String>) {
+    let mut s = slot.borrow_mut();
+    let pos = s.entries.iter().position(|e| e.host == host);
+    let Some(js) = js else {
+        if let Some(i) = pos {
+            let e = s.entries.remove(i);
+            remove_script(core, e.id);
+        }
+        return;
+    };
+    let hash = hash_str(&js);
+    if let Some(i) = pos {
+        if s.entries[i].hash == hash {
+            let e = s.entries.remove(i);
+            s.entries.insert(0, e); // already registered: just mark as recent
+            return;
+        }
+        let e = s.entries.remove(i);
+        remove_script(core, e.id);
+    }
+    s.generation += 1;
+    let generation = s.generation;
+    s.entries.insert(0, DocEntry { host: host.to_string(), hash, generation, id: None });
+    while s.entries.len() > DOC_SCRIPT_SITES {
+        let e = s.entries.pop().unwrap();
+        remove_script(core, e.id);
+    }
+    drop(s);
+
+    let slot = slot.clone();
+    let core2 = core.clone();
+    unsafe {
+        let _ = core.AddScriptToExecuteOnDocumentCreated(
+            &HSTRING::from(js),
+            &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |res, id| {
+                if res.is_err() {
+                    return Ok(());
+                }
+                let mut s = slot.borrow_mut();
+                match s.entries.iter_mut().find(|e| e.generation == generation) {
+                    Some(e) => e.id = Some(id),
+                    None => remove_script(&core2, Some(id)), // replaced or evicted meanwhile
+                }
+                Ok(())
+            })),
+        );
+    }
+}
+
+/// Registers the document-start Shields script for `url` *before* the browser starts that
+/// navigation (address bar, bookmarks, new tabs, session restore), so it is guaranteed to be
+/// in place when the page's first script runs. NavigationStarting then finds it already
+/// registered (same content) and leaves it alone.
+pub fn prime_doc_script(w: &WebView, slot: &Rc<RefCell<DocScript>>, url: &str, shared: &Shared) {
+    if !url.starts_with("http") || url.starts_with("http://brs.") {
+        return;
+    }
+    let host = host_of(url);
+    let eff = {
+        let s = shared.settings.borrow();
+        let sites = shared.sites.borrow();
+        store::effective(&s, &sites, &host)
+    };
+    if !eff.shields || eff.ads == "allow" {
+        return;
+    }
+    let early = shared.engine.borrow().as_ref().map(|e| document_start_script(&host, &e.cosmetic(url)));
+    if early.is_some() {
+        register_doc_script(&w.webview(), slot, &host, early);
+    }
+}
+
+/// Script injected at document start for `host`: early hide CSS, procedural filters for
+/// content.js, and the uBO/Brave scriptlets. Runs in any frame whose hostname is `host`.
+fn document_start_script(host: &str, res: &adblock::cosmetic_filter_cache::UrlSpecificResources) -> String {
+    let css: String = res.hide_selectors.iter().map(|s| format!("{s}{{display:none!important}}\n")).collect();
+    let procedural: Vec<&String> = res.procedural_actions.iter().collect();
+    fn enc<T: serde::Serialize + ?Sized>(v: &T) -> String {
+        serde_json::to_string(v).unwrap_or_else(|_| "null".into())
+    }
+    format!(
+        "(function(){{\
+if(location.hostname!=={host}||window.__brsSc)return;\
+Object.defineProperty(window,'__brsSc',{{value:1}});\
+var css={css};\
+if(css){{var add=function(){{var s=document.createElement('style');s.id='__brs_early';s.textContent=css;(document.head||document.documentElement).appendChild(s);}};\
+if(document.documentElement)add();else new MutationObserver(function(m,o){{if(document.documentElement){{o.disconnect();add();}}}}).observe(document,{{childList:true}});}}\
+window.__brsEarlyProcedural={procedural};\
+try{{\n{scripts}\n}}catch(e){{}}\
+}})();",
+        host = enc(host),
+        css = enc(&css),
+        procedural = enc(&procedural),
+        scripts = res.injected_script,
+    )
 }
 
 fn is_local_host(host: &str) -> bool {
@@ -105,26 +241,36 @@ pub fn attach_tab(webview: &WebView, ctx: TabCtx, shared: Rc<Shared>) -> windows
                         return Ok(());
                     }
 
-                    let mut block = false;
+                    // None = allow; Some(None) = block; Some(Some(data_url)) = serve a $redirect stub.
+                    let mut verdict: Option<Option<String>> = None;
                     // Per-site "Block scripts".
                     if eff.scripts && rc.0 == 6 {
-                        block = true;
+                        verdict = Some(None);
                     }
-                    if !block && eff.ads != "allow" {
-                        let engine = shared.engine.borrow();
-                        if let Some(engine) = engine.as_ref() {
+                    if verdict.is_none() && eff.ads != "allow" {
+                        let engines = shared.engine.borrow();
+                        if let Some(engines) = engines.as_ref() {
                             let method = pwstr(|p| request.Method(p))?.to_ascii_lowercase();
                             if let Ok(req) = Request::new(&uri, &top, shields::request_type(rc.0), &method) {
-                                // Standard mode leaves first-party requests alone, like Brave.
+                                // Brave's first-party protections: in Standard mode same-site
+                                // requests are only checked against the "always" lists.
                                 let first_party = site_of(&req.hostname) == site_of(&top_host);
-                                if eff.ads == "aggressive" || !first_party {
-                                    block = engine.check_network_request(&req).should_block();
+                                if let Some(v) = engines.check(&req, first_party, eff.ads == "aggressive") {
+                                    verdict = Some(v.redirect);
                                 }
                             }
                         }
                     }
-                    if block {
-                        let resp = env.CreateWebResourceResponse(None, 403, &HSTRING::from("Blocked by Shields"), &HSTRING::new())?;
+                    if let Some(redirect) = verdict {
+                        let stub = redirect.as_deref().and_then(shields::decode_data_url);
+                        let resp = match stub {
+                            Some((mime, body)) => {
+                                let stream = SHCreateMemStream(Some(&body));
+                                let headers = format!("Content-Type: {mime}\nAccess-Control-Allow-Origin: *");
+                                env.CreateWebResourceResponse(stream.as_ref(), 200, &HSTRING::from("OK"), &HSTRING::from(headers))?
+                            }
+                            None => env.CreateWebResourceResponse(None, 403, &HSTRING::from("Blocked by Shields"), &HSTRING::new())?,
+                        };
                         args.SetResponse(&resp)?;
                         let _ = shared.proxy.send_event(UserEvent::Blocked(id, uri, shields::estimated_bytes(rc.0)));
                     }
@@ -139,6 +285,7 @@ pub fn attach_tab(webview: &WebView, ctx: TabCtx, shared: Rc<Shared>) -> windows
             let shared = shared.clone();
             let top_url = ctx.top_url.clone();
             let upgraded = ctx.upgraded.clone();
+            let doc_script = ctx.doc_script.clone();
             core.add_NavigationStarting(
                 &NavigationStartingEventHandler::create(Box::new(move |sender, args| {
                     let (Some(wv), Some(args)) = (sender, args) else { return Ok(()) };
@@ -159,6 +306,31 @@ pub fn attach_tab(webview: &WebView, ctx: TabCtx, shared: Rc<Shared>) -> windows
                     if let Ok(s) = wv.Settings() {
                         let _ = s.SetIsScriptEnabled(!(eff.shields && eff.scripts));
                     }
+                    // Brave's query filtering: drop known tracking parameters.
+                    if eff.shields {
+                        if let Some(clean) = shields::strip_tracking(&uri) {
+                            args.SetCancel(true)?;
+                            wv.Navigate(&HSTRING::from(clean))?;
+                            return Ok(());
+                        }
+                    }
+                    // Scriptlets (+ early hide CSS) must run before the page's own scripts, so
+                    // they are registered for the document this navigation is about to create.
+                    let early = if eff.shields && eff.ads != "allow" {
+                        shared.engine.borrow().as_ref().map(|e| document_start_script(&host, &e.cosmetic(&uri)))
+                    } else {
+                        None
+                    };
+                    crate::debug_log(&format!(
+                        "doc-start script for {host}: {} bytes",
+                        early.as_ref().map(|s| s.len()).unwrap_or(0)
+                    ));
+                    if std::env::var_os("BRAVERUST_DEBUG").is_some() {
+                        if let Some(s) = &early {
+                            let _ = std::fs::write(store::data_dir().join(format!("docstart-{host}.js")), s);
+                        }
+                    }
+                    register_doc_script(&wv, &doc_script, &host, early);
                     if uri.starts_with("http://")
                         && eff.shields
                         && eff.https != "disabled"
